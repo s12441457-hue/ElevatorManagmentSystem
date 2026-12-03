@@ -1,0 +1,6 @@
+target/
+.nb-gradle/
+nbactions.xml
+.DS_Store
+Thumbs.db
+*.log
