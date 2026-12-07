@@ -121,20 +121,21 @@ public class ElevatorForm extends JFrame {
         headerTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
         headerTitle.setForeground(new Color(28, 45, 65));
 
-        JPanel toolbar = new JPanel(new BorderLayout(15, 0));
-        toolbar.setBackground(Color.WHITE);
-        toolbar.setBorder(new CompoundBorder(
-                new LineBorder(new Color(225, 232, 240), 1, true),
-                new EmptyBorder(10, 14, 10, 14)
+        JPanel toolbar = new JPanel(new BorderLayout(16, 0));
+        toolbar.setOpaque(false);
+        
+        JPanel searchBox = new JPanel(new BorderLayout(8, 0)); 
+        searchBox.setBackground(Color.WHITE);
+        searchBox.setBorder(new CompoundBorder( 
+                new LineBorder(new Color(214, 224, 235), 1, true),
+                new EmptyBorder(6, 12, 6, 12) 
         ));
 
+        JLabel searchIcon = new JLabel(new SearchGlassIcon(16, 16, new Color(130, 145, 165))); 
         searchField = new JTextField();
         searchField.putClientProperty("JTextField.placeholderText", "Search by Model, Serial Number...");
         searchField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        searchField.setBorder(new CompoundBorder(
-                new LineBorder(new Color(215, 222, 230), 1, true),
-                new EmptyBorder(7, 12, 7, 12)
-        ));
+        searchField.setBorder(BorderFactory.createEmptyBorder());
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { filterTable(); }
@@ -143,17 +144,20 @@ public class ElevatorForm extends JFrame {
             @Override
             public void changedUpdate(DocumentEvent e) { filterTable(); }
         });
-
+        searchBox.add(searchIcon, BorderLayout.WEST);
+        searchBox.add(searchField, BorderLayout.CENTER);
+        
         JButton addButton = new JButton("Add Elevator  +");
         addButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
         addButton.setBackground(PRIMARY_BLUE);
         addButton.setForeground(Color.WHITE);
         addButton.setFocusPainted(false);
-        addButton.setPreferredSize(new Dimension(155, 38));
+        addButton.setPreferredSize(new Dimension(160, 40));
         addButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        addButton.putClientProperty("JButton.buttonType", "roundRect");
         addButton.addActionListener(e -> openElevatorDialog(null));
 
-        toolbar.add(searchField, BorderLayout.CENTER);
+        toolbar.add(searchBox, BorderLayout.CENTER);
         toolbar.add(addButton, BorderLayout.EAST);
 
         topSection.add(headerTitle, BorderLayout.NORTH);
@@ -185,6 +189,24 @@ public class ElevatorForm extends JFrame {
         header.setForeground(new Color(71, 85, 105));
         header.setPreferredSize(new Dimension(0, 42));
 
+     
+        ((DefaultTableCellRenderer) header.getDefaultRenderer()).setHorizontalAlignment(SwingConstants.CENTER);
+
+        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
+        centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        for (int i = 0; i < 5; i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
+        }
+
+        table.getColumnModel().getColumn(0).setPreferredWidth(90);   
+        table.getColumnModel().getColumn(1).setPreferredWidth(230);  
+        table.getColumnModel().getColumn(1).setMinWidth(200);
+        table.getColumnModel().getColumn(2).setPreferredWidth(100);  
+        table.getColumnModel().getColumn(3).setPreferredWidth(110);  // Capacity (KG)
+        table.getColumnModel().getColumn(4).setPreferredWidth(95);   // Building ID
+        table.getColumnModel().getColumn(5).setPreferredWidth(155);  // Status
+
+      
         table.getColumnModel().getColumn(5).setCellRenderer(new StatusCellRenderer());
         table.getColumnModel().getColumn(6).setCellRenderer(new ActionCellRenderer());
         table.getColumnModel().getColumn(6).setCellEditor(new ActionCellEditor());
@@ -473,6 +495,24 @@ public class ElevatorForm extends JFrame {
         return btn;
     }
 
+    
+    private static class SearchGlassIcon implements Icon { 
+        private final int w, h; 
+        private final Color color; 
+        SearchGlassIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; } 
+        public int getIconWidth() { return w; } 
+        public int getIconHeight() { return h; } 
+        public void paintIcon(Component c, Graphics g, int x, int y) { 
+            Graphics2D g2 = (Graphics2D) g.create(); 
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); 
+            g2.setColor(color); 
+            g2.setStroke(new BasicStroke(1.8f)); 
+            g2.drawOval(x + 2, y + 2, 9, 9);
+            g2.drawLine(x + 10, y + 10, x + 14, y + 14); 
+            g2.dispose(); 
+        } 
+    } 
+    
     public static void main(String[] args) {
         FlatLightLaf.setup();
         SwingUtilities.invokeLater(() -> new ElevatorForm().setVisible(true));
