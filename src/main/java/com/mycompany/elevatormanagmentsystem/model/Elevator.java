@@ -17,7 +17,7 @@ public class Elevator {
     public Elevator() {}
 
     public Elevator(int elevatorId, String model, String type, int capacityKg, BigDecimal speed,
-                    int installationYear, String status, String serialNumber, Integer projectId, int buildingId) {
+                    Integer installationYear, String status, String serialNumber, Integer projectId, int buildingId) {
         this.elevatorId = elevatorId;
         this.model = model;
         this.type = type;
@@ -45,8 +45,8 @@ public class Elevator {
     public BigDecimal getSpeed() { return speed; }
     public void setSpeed(BigDecimal speed) { this.speed = speed; }
 
-    public int getInstallationYear() { return installationYear; }
-    public void setInstallationYear(int installationYear) { this.installationYear = installationYear; }
+    public Integer getInstallationYear() { return installationYear; }
+    public void setInstallationYear(Integer installationYear) { this.installationYear = installationYear; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
