@@ -17,20 +17,6 @@ public class ClientForm extends javax.swing.JFrame {
      */
     public ClientForm() {
         initComponents();
-        styleTableHeader();
-    }
-
-    private void styleTableHeader() {
-        javax.swing.table.DefaultTableCellRenderer renderer = new javax.swing.table.DefaultTableCellRenderer();
-        renderer.setBackground(new java.awt.Color(224, 242, 241));
-        renderer.setForeground(new java.awt.Color(8, 76, 84));
-        renderer.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        renderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-
-        for (int i = 0; i < tblClients.getColumnModel().getColumnCount(); i++) {
-            tblClients.getColumnModel().getColumn(i).setHeaderRenderer(renderer);
-        }
-        tblClients.getTableHeader().setOpaque(true);
     }
 
     /**
