@@ -8,7 +8,7 @@ public class Elevator {
     private String type;
     private int capacityKg;
     private BigDecimal speed;
-    private int installationYear;
+    private Integer installationYear;
     private String status;
     private String serialNumber;
     private Integer projectId;
