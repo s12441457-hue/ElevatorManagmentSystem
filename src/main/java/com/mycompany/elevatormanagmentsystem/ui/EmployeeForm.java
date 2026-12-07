@@ -25,12 +25,10 @@ public class EmployeeForm extends JFrame {
     private JTable table;
     private JTextField searchField;
 
-    // بطاقات الإحصائيات السفلية
     private JLabel lblTotalEmployees;
     private JLabel lblWithInsurance;
     private JLabel lblManagers;
 
-    // لوحة الإضافة / التعديل الجانبية على اليمين
     private JPanel rightFormCard;
     private JLabel formHeaderTitle;
     private JTextField txtId, txtFirst, txtMiddle, txtLast, txtSsn, txtSalary;
@@ -41,10 +39,9 @@ public class EmployeeForm extends JFrame {
     private JButton btnSave;
     private boolean isEditMode = false;
 
-    // 3 درجات أزرق عصرية متناغمة
-    private static final Color SIDEBAR_BG = new Color(18, 63, 119);      // 1. أزرق كحلي عميق
-    private static final Color PRIMARY_BLUE = new Color(36, 99, 175);    // 2. أزرق ملكي (للأزرار والتفعيل ورأس البطاقة)
-    private static final Color CONTENT_BG = new Color(240, 245, 252);    // 3. أزرق ثلجي ناعم (للخلفية)
+    private static final Color SIDEBAR_BG = new Color(18, 63, 119);
+    private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
+    private static final Color CONTENT_BG = new Color(240, 245, 252);
     private static final Color TABLE_HEADER_BG = new Color(230, 239, 250);
     private static final Color BORDER_BLUE = new Color(210, 224, 242);
     private static final Color DANGER_RED = new Color(220, 53, 69);
@@ -264,8 +261,8 @@ public class EmployeeForm extends JFrame {
 
         table.getColumnModel().getColumn(9).setCellRenderer(new ActionCellRenderer());
         table.getColumnModel().getColumn(9).setCellEditor(new ActionCellEditor());
-        table.getColumnModel().getColumn(9).setMinWidth(74);
-        table.getColumnModel().getColumn(9).setMaxWidth(74);
+        table.getColumnModel().getColumn(9).setMinWidth(78);
+        table.getColumnModel().getColumn(9).setMaxWidth(78);
 
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
@@ -291,9 +288,7 @@ public class EmployeeForm extends JFrame {
         cardsGrid.add(createStatCard("🛡️", lblWithInsurance, "With Insurance"));
         cardsGrid.add(createStatCard("👷", lblManagers, "Managers"));
 
-        JLabel teamIllustration = new JLabel("👥👤👥", SwingConstants.CENTER);
-        teamIllustration.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 32));
-        teamIllustration.setForeground(PRIMARY_BLUE);
+        JLabel teamIllustration = new JLabel(new TeamGroupIcon(110, 70, PRIMARY_BLUE), SwingConstants.CENTER);
         teamIllustration.setPreferredSize(new Dimension(110, 0));
 
         container.add(cardsGrid, BorderLayout.CENTER);
@@ -339,9 +334,10 @@ public class EmployeeForm extends JFrame {
         card.setPreferredSize(new Dimension(275, 0));
         card.setBorder(new LineBorder(BORDER_BLUE, 1, true));
 
-        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 10));
+        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 10));
         header.setBackground(PRIMARY_BLUE);
-        formHeaderTitle = new JLabel("👤+  Add Employee");
+        formHeaderTitle = new JLabel("Add Employee", new AddUserIcon(16, 16, Color.WHITE), SwingConstants.LEFT);
+        formHeaderTitle.setIconTextGap(8);
         formHeaderTitle.setFont(new Font("Segoe UI", Font.BOLD, 14));
         formHeaderTitle.setForeground(Color.WHITE);
         header.add(formHeaderTitle);
@@ -399,7 +395,8 @@ public class EmployeeForm extends JFrame {
                 new EmptyBorder(10, 12, 10, 12)
         ));
 
-        btnSave = new JButton("💾  Save");
+        btnSave = new JButton("Save", new SaveDiskIcon(14, 14, Color.WHITE));
+        btnSave.setIconTextGap(6);
         btnSave.setFont(new Font("Segoe UI", Font.BOLD, 12));
         btnSave.setBackground(PRIMARY_BLUE);
         btnSave.setForeground(Color.WHITE);
@@ -409,7 +406,8 @@ public class EmployeeForm extends JFrame {
         btnSave.putClientProperty("JButton.buttonType", "roundRect");
         btnSave.addActionListener(e -> saveEmployee());
 
-        JButton btnCancel = new JButton("✕  Cancel");
+        JButton btnCancel = new JButton("Cancel", new CancelCrossIcon(12, 12, SIDEBAR_BG));
+        btnCancel.setIconTextGap(6);
         btnCancel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         btnCancel.setBackground(TABLE_HEADER_BG);
         btnCancel.setForeground(SIDEBAR_BG);
@@ -457,8 +455,10 @@ public class EmployeeForm extends JFrame {
 
     private void prepareAddForm() {
         isEditMode = false;
-        formHeaderTitle.setText("👤+  Add Employee");
-        btnSave.setText("💾  Save");
+        formHeaderTitle.setText("Add Employee");
+        formHeaderTitle.setIcon(new AddUserIcon(16, 16, Color.WHITE));
+        btnSave.setText("Save");
+        btnSave.setIcon(new SaveDiskIcon(14, 14, Color.WHITE));
         txtId.setText("");
         txtId.setEditable(true);
         txtFirst.setText("");
@@ -481,8 +481,10 @@ public class EmployeeForm extends JFrame {
 
     private void populateFormForEdit(Employee emp) {
         isEditMode = true;
-        formHeaderTitle.setText("✎  Edit Employee " + formatEmpCode(emp.getEmployeeId()));
-        btnSave.setText("💾  Update");
+        formHeaderTitle.setText("Edit Employee " + formatEmpCode(emp.getEmployeeId()));
+        formHeaderTitle.setIcon(new EditPencilIcon(14, 14, Color.WHITE));
+        btnSave.setText("Update");
+        btnSave.setIcon(new SaveDiskIcon(14, 14, Color.WHITE));
         txtId.setText(String.valueOf(emp.getEmployeeId()));
         txtId.setEditable(false);
         txtFirst.setText(emp.getFirstName() != null ? emp.getFirstName() : "");
@@ -658,7 +660,7 @@ public class EmployeeForm extends JFrame {
             setLayout(new FlowLayout(FlowLayout.CENTER, 4, 8));
             setOpaque(true);
             add(createMiniBtn("✎", PRIMARY_BLUE));
-            add(createMiniBtn("🗑", DANGER_RED));
+            add(createMiniIconBtn(new TrashBinIcon(12, 12, Color.WHITE), DANGER_RED));
         }
 
         @Override
@@ -676,7 +678,7 @@ public class EmployeeForm extends JFrame {
         ActionCellEditor() {
             panel.setBackground(Color.WHITE);
             JButton editBtn = createMiniBtn("✎", PRIMARY_BLUE);
-            JButton delBtn = createMiniBtn("🗑", DANGER_RED);
+            JButton delBtn = createMiniIconBtn(new TrashBinIcon(12, 12, Color.WHITE), DANGER_RED);
 
             editBtn.addActionListener(e -> {
                 String codeOrId = String.valueOf(tableModel.getValueAt(currentRow, 0));
@@ -730,8 +732,17 @@ public class EmployeeForm extends JFrame {
 
     private JButton createMiniBtn(String text, Color bg) {
         JButton btn = new JButton(text);
-        btn.setFont(new Font("Segoe UI Symbol", Font.BOLD, 11));
+        btn.setFont(new Font("Segoe UI Symbol", Font.BOLD, 12));
         btn.setForeground(Color.WHITE);
+        btn.setBackground(bg);
+        btn.setPreferredSize(new Dimension(26, 25));
+        btn.setMargin(new Insets(0, 0, 0, 0));
+        btn.setFocusPainted(false);
+        return btn;
+    }
+
+    private JButton createMiniIconBtn(Icon icon, Color bg) {
+        JButton btn = new JButton(icon);
         btn.setBackground(bg);
         btn.setPreferredSize(new Dimension(26, 25));
         btn.setMargin(new Insets(0, 0, 0, 0));
@@ -760,6 +771,168 @@ public class EmployeeForm extends JFrame {
             g2.setStroke(new BasicStroke(1.8f));
             g2.drawOval(x + 2, y + 2, 9, 9);
             g2.drawLine(x + 10, y + 10, x + 14, y + 14);
+            g2.dispose();
+        }
+    }
+
+    private static class SaveDiskIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        SaveDiskIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 2, 2);
+            g2.fillRect(x + 4, y + 1, w - 8, 4);
+            g2.dispose();
+        }
+    }
+
+    private static class CancelCrossIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        CancelCrossIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(x + 2, y + 2, x + w - 2, y + h - 2);
+            g2.drawLine(x + w - 2, y + 2, x + 2, y + h - 2);
+            g2.dispose();
+        }
+    }
+
+    private static class AddUserIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        AddUserIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.fillOval(x + 3, y + 2, 5, 5);
+            g2.fillArc(x + 1, y + 8, 9, 7, 0, 180);
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(x + 12, y + 4, x + 12, y + 10);
+            g2.drawLine(x + 9, y + 7, x + 15, y + 7);
+            g2.dispose();
+        }
+    }
+
+    private static class EditPencilIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        EditPencilIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+            g2.drawLine(x + w - 3, y + 3, x + 5, y + h - 5);
+            int[] px = {x + 5, x + 2, x + 7};
+            int[] py = {y + h - 5, y + h - 2, y + h - 3};
+            g2.fillPolygon(px, py, 3);
+            g2.dispose();
+        }
+    }
+
+    private static class TrashBinIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        TrashBinIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(x + 2, y + 3, x + w - 2, y + 3);
+            g2.drawLine(x + 4, y + 1, x + w - 4, y + 1);
+            g2.drawRect(x + 3, y + 4, w - 6, h - 5);
+            g2.dispose();
+        }
+    }
+
+    private static class TeamGroupIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        TeamGroupIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 130));
+            g2.fillOval(x + 14, y + 18, 12, 12);
+            g2.fillArc(x + 8, y + 32, 24, 22, 0, 180);
+            g2.fillOval(x + 84, y + 18, 12, 12);
+            g2.fillArc(x + 78, y + 32, 24, 22, 0, 180);
+
+            g2.setColor(color);
+            g2.fillOval(x + 47, y + 10, 16, 16);
+            g2.fillArc(x + 39, y + 28, 32, 26, 0, 180);
+
             g2.dispose();
         }
     }

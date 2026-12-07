@@ -23,11 +23,10 @@ public class ElevatorForm extends JFrame {
     private JTextField searchField;
     private JLabel countLabel;
 
-    
-    private static final Color SIDEBAR_BG = new Color(18, 63, 119);     
-    private static final Color SIDEBAR_ACTIVE = new Color(36, 99, 175);    
-    private static final Color PRIMARY_BLUE = new Color(36, 99, 175);   
-    private static final Color CONTENT_BG = new Color(240, 245, 252); 
+    private static final Color SIDEBAR_BG = new Color(18, 63, 119);
+    private static final Color SIDEBAR_ACTIVE = new Color(36, 99, 175);
+    private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
+    private static final Color CONTENT_BG = new Color(240, 245, 252);
     private static final Color TABLE_HEADER_BG = new Color(226, 236, 249);
     private static final Color BORDER_BLUE = new Color(206, 221, 240);
     private static final Color DANGER_RED = new Color(220, 53, 69);
@@ -157,12 +156,9 @@ public class ElevatorForm extends JFrame {
         searchField.setForeground(SIDEBAR_BG);
         searchField.setBorder(BorderFactory.createEmptyBorder());
         searchField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { filterTable(); }
-            @Override
-            public void removeUpdate(DocumentEvent e) { filterTable(); }
-            @Override
-            public void changedUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void insertUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterTable(); }
         });
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
@@ -448,7 +444,7 @@ public class ElevatorForm extends JFrame {
             setLayout(new FlowLayout(FlowLayout.CENTER, 6, 8));
             setOpaque(true);
             add(createMiniBtn("✎", PRIMARY_BLUE));
-            add(createMiniBtn("🗑", DANGER_RED));
+            add(createMiniIconBtn(new TrashBinIcon(14, 14, Color.WHITE, DANGER_RED), DANGER_RED));
         }
 
         @Override
@@ -466,7 +462,7 @@ public class ElevatorForm extends JFrame {
         ActionCellEditor() {
             panel.setBackground(Color.WHITE);
             JButton editBtn = createMiniBtn("✎", PRIMARY_BLUE);
-            JButton delBtn = createMiniBtn("🗑", DANGER_RED);
+            JButton delBtn = createMiniIconBtn(new TrashBinIcon(14, 14, Color.WHITE, DANGER_RED), DANGER_RED);
 
             editBtn.addActionListener(e -> {
                 fireEditingStopped();
@@ -525,6 +521,57 @@ public class ElevatorForm extends JFrame {
         btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setFocusPainted(false);
         return btn;
+    }
+
+    private JButton createMiniIconBtn(Icon icon, Color bg) {
+        JButton btn = new JButton(icon);
+        btn.setBackground(bg);
+        btn.setPreferredSize(new Dimension(32, 28));
+        btn.setMargin(new Insets(0, 0, 0, 0));
+        btn.setFocusPainted(false);
+        return btn;
+    }
+
+    // <<< التعديل هنا: رسمة داخلية مطابقة للصورة (غطاء بارز + جسم أبيض + نافذة داخلية حمراء) >>>
+    private static class TrashBinIcon implements Icon {
+        private final int w, h;
+        private final Color fgColor;
+        private final Color cutoutColor;
+
+        TrashBinIcon(int w, int h, Color fgColor, Color cutoutColor) {
+            this.w = w;
+            this.h = h;
+            this.fgColor = fgColor;
+            this.cutoutColor = cutoutColor;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            g2.setColor(fgColor);
+            // مقبض علوي صغير
+            g2.fillRoundRect(x + 4, y + 1, w - 8, 2, 1, 1);
+            // الغطاء العلوي البارز أفقياً
+            g2.fillRoundRect(x + 1, y + 3, w - 2, 2, 1, 1);
+
+            // جسم السلة الأبيض
+            int bodyX = x + 3;
+            int bodyY = y + 6;
+            int bodyW = w - 6;
+            int bodyH = h - 7;
+            g2.fillRoundRect(bodyX, bodyY, bodyW, bodyH, 2, 2);
+
+            // المستطيل الداخلي بلون الخلفية الحمراء كما في الصورة
+            g2.setColor(cutoutColor);
+            g2.fillRect(bodyX + 2, bodyY + 2, Math.max(2, bodyW - 4), Math.max(2, bodyH - 4));
+
+            g2.dispose();
+        }
     }
 
     private static class SearchGlassIcon implements Icon {
