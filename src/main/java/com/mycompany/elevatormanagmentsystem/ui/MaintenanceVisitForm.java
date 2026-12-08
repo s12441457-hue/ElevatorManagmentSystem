@@ -4,11 +4,15 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.dao.ElevatorDAO;
 import com.mycompany.elevatormanagmentsystem.dao.EmployeeDAO;
 import com.mycompany.elevatormanagmentsystem.dao.MaintenanceVisitDAO;
+import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.Elevator;
 import com.mycompany.elevatormanagmentsystem.model.Employee;
 import com.mycompany.elevatormanagmentsystem.model.MaintenanceVisit;
+import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
+
 import java.awt.*;
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -17,18 +21,23 @@ import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.*;
 
 public class MaintenanceVisitForm extends JFrame {
 
+    private final Connection connection;
     private final MaintenanceVisitDAO maintenanceDAO = new MaintenanceVisitDAO();
     private final ElevatorDAO elevatorDAO = new ElevatorDAO();
     private final EmployeeDAO employeeDAO = new EmployeeDAO();
 
-    private List<MaintenanceVisit> visits = new ArrayList<>();
+    private List<MaintenanceVisit> allVisits = new ArrayList<>();
+    private List<MaintenanceVisit> displayedVisits = new ArrayList<>();
     private final Map<Integer, String> elevatorLabels = new HashMap<>();
     private final Map<Integer, String> technicianLabels = new HashMap<>();
 
@@ -39,7 +48,6 @@ public class MaintenanceVisitForm extends JFrame {
     private static final Color BORDER_BLUE = new Color(206, 221, 240);
     private static final Color DANGER_RED = new Color(220, 53, 69);
 
-    // All date fields use MM/dd/yyyy. Strict mode rejects invalid calendar dates.
     private static final DateTimeFormatter DISPLAY_DATE_FMT =
             DateTimeFormatter.ofPattern("MM/dd/uuuu")
                     .withResolverStyle(ResolverStyle.STRICT);
@@ -49,6 +57,7 @@ public class MaintenanceVisitForm extends JFrame {
     private JLabel lblUpcoming;
     private JLabel lblTotalCost;
 
+    private JTextField searchField;
     private JLabel formTitleLabel;
     private JTextField maintenanceIdField;
     private JTextField startDateField;
@@ -67,138 +76,47 @@ public class MaintenanceVisitForm extends JFrame {
     private DefaultTableModel tableModel;
 
     public MaintenanceVisitForm() {
+        this(getSafeConnection());
+    }
+
+    public MaintenanceVisitForm(Connection connection) {
+        this.connection = connection;
+
         setTitle("Elevator Management System");
-        setSize(1180, 740);
-        setMinimumSize(new Dimension(980, 640));
+        setSize(1200, 750);
+        setMinimumSize(new Dimension(1000, 650));
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        add(createSidebar(), BorderLayout.WEST);
+        add(new SidebarPanel(this, "Maintenance", this.connection), BorderLayout.WEST);
         add(createMainContent(), BorderLayout.CENTER);
 
         loadComboBoxes();
         loadMaintenanceVisits();
     }
 
-    private void applyWindowMatch(JFrame target) {
-        target.setSize(getSize());
-        target.setLocation(getLocation());
-        if ((getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH) {
-            target.setExtendedState(JFrame.MAXIMIZED_BOTH);
+    private static Connection getSafeConnection() {
+        try {
+            return DBConnection.getConnection();
+        } catch (SQLException ex) {
+            return null;
         }
-    }
-
-    private JPanel createSidebar() {
-        JPanel sidebar = new JPanel(new BorderLayout());
-        sidebar.setBackground(SIDEBAR_BG);
-        sidebar.setPreferredSize(new Dimension(220, 0));
-
-        JPanel logoPanel = new JPanel();
-        logoPanel.setBackground(SIDEBAR_BG);
-        logoPanel.setBorder(new EmptyBorder(25, 15, 25, 15));
-        logoPanel.setLayout(new BoxLayout(logoPanel, BoxLayout.Y_AXIS));
-
-        JLabel iconLabel = new JLabel("🏢", SwingConstants.CENTER);
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 36));
-        iconLabel.setForeground(Color.WHITE);
-        iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel titleLabel = new JLabel(
-                "<html><center>Elevator<br>Management<br>System</center></html>",
-                SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        titleLabel.setForeground(Color.WHITE);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        logoPanel.add(iconLabel);
-        logoPanel.add(Box.createVerticalStrut(8));
-        logoPanel.add(titleLabel);
-
-        JPanel menuPanel = new JPanel();
-        menuPanel.setBackground(SIDEBAR_BG);
-        menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
-        menuPanel.setBorder(new EmptyBorder(10, 12, 10, 12));
-
-        String[] items = {
-            "Dashboard", "Employees", "Projects", "Elevators",
-            "Maintenance", "Spare Parts", "Invoices"
-        };
-
-        for (String item : items) {
-            JButton btn = createSidebarButton(item, item.equals("Maintenance"));
-
-            if (item.equals("Employees")) {
-                btn.addActionListener(e -> {
-                    EmployeeForm next = new EmployeeForm();
-                    applyWindowMatch(next);
-                    next.setVisible(true);
-                    dispose();
-                });
-            } else if (item.equals("Elevators")) {
-                btn.addActionListener(e -> {
-                    ElevatorForm next = new ElevatorForm();
-                    applyWindowMatch(next);
-                    next.setVisible(true);
-                    dispose();
-                });
-            }
-
-            menuPanel.add(btn);
-            menuPanel.add(Box.createVerticalStrut(6));
-        }
-
-        JPanel bottomPanel = new JPanel();
-        bottomPanel.setBackground(SIDEBAR_BG);
-        bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
-        bottomPanel.setBorder(new EmptyBorder(10, 12, 20, 12));
-        bottomPanel.add(createSidebarButton("Settings", false));
-        bottomPanel.add(Box.createVerticalStrut(6));
-
-        JButton logoutBtn = createSidebarButton("Logout", false);
-        logoutBtn.addActionListener(e -> System.exit(0));
-        bottomPanel.add(logoutBtn);
-
-        sidebar.add(logoPanel, BorderLayout.NORTH);
-        sidebar.add(menuPanel, BorderLayout.CENTER);
-        sidebar.add(bottomPanel, BorderLayout.SOUTH);
-        return sidebar;
-    }
-
-    private JButton createSidebarButton(String text, boolean active) {
-        JButton btn = new JButton("  " + text);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setFont(new Font("Segoe UI", active ? Font.BOLD : Font.PLAIN, 14));
-        btn.setForeground(Color.WHITE);
-        btn.setBackground(active ? PRIMARY_BLUE : SIDEBAR_BG);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btn.putClientProperty("JButton.buttonType", "roundRect");
-        return btn;
     }
 
     private JPanel createMainContent() {
-        JPanel main = new JPanel(new BorderLayout(0, 14));
+        JPanel main = new JPanel(new BorderLayout(0, 12));
         main.setBackground(CONTENT_BG);
-        main.setBorder(new EmptyBorder(18, 22, 18, 22));
+        main.setBorder(new EmptyBorder(16, 22, 16, 22));
 
         JPanel topSection = new JPanel(new BorderLayout(0, 12));
         topSection.setOpaque(false);
 
-        JLabel headerTitle = new JLabel(
-                "Maintenance & Visits",
-                new WrenchIcon(22, 22, PRIMARY_BLUE),
-                SwingConstants.LEFT);
-        headerTitle.setIconTextGap(10);
-        headerTitle.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        headerTitle.setForeground(SIDEBAR_BG);
-
-        topSection.add(headerTitle, BorderLayout.NORTH);
+        topSection.add(createHeaderBanner(), BorderLayout.NORTH);
+        
         topSection.add(createStatsRow(), BorderLayout.CENTER);
 
-        JPanel centerSection = new JPanel(new BorderLayout(0, 14));
+        JPanel centerSection = new JPanel(new BorderLayout(0, 12));
         centerSection.setOpaque(false);
         centerSection.add(createTableCard(), BorderLayout.CENTER);
         centerSection.add(createBottomFormCard(), BorderLayout.SOUTH);
@@ -208,10 +126,88 @@ public class MaintenanceVisitForm extends JFrame {
         return main;
     }
 
+    private JPanel createHeaderBanner() {
+        JPanel banner = new JPanel(new BorderLayout(16, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON
+                );
+                GradientPaint gp = new GradientPaint(
+                        0, 0, TABLE_HEADER_BG,
+                        getWidth(), 0, PRIMARY_BLUE
+                );
+                g2.setPaint(gp);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+            }
+        };
+
+        banner.setOpaque(false);
+        banner.setBorder(new CompoundBorder(
+                new LineBorder(BORDER_BLUE, 1, true),
+                new EmptyBorder(11, 18, 11, 18)
+        ));
+
+        JPanel titleGroup = new JPanel(new BorderLayout(14, 2));
+        titleGroup.setOpaque(false);
+
+      //  JLabel iconLbl = new JLabel(new WrenchIcon(30, 30, PRIMARY_BLUE));
+        JLabel iconLbl = new JLabel(new WrenchIcon(32, 32, SIDEBAR_BG));
+        JLabel titleLbl = new JLabel("Maintenance & Visits");
+        titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        titleLbl.setForeground(SIDEBAR_BG);
+
+        JLabel subLbl = new JLabel("Schedule preventive inspections, emergency repairs, and technician visits");
+        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subLbl.setForeground(PRIMARY_BLUE);
+
+        JPanel textStack = new JPanel();
+        textStack.setOpaque(false);
+        textStack.setLayout(new BoxLayout(textStack, BoxLayout.Y_AXIS));
+        textStack.add(titleLbl);
+        textStack.add(subLbl);
+
+        titleGroup.add(iconLbl, BorderLayout.WEST);
+        titleGroup.add(textStack, BorderLayout.CENTER);
+
+        JPanel searchBox = new JPanel(new BorderLayout(8, 0));
+        searchBox.setBackground(Color.WHITE);
+        searchBox.setPreferredSize(new Dimension(270, 36));
+        searchBox.setBorder(new CompoundBorder(
+                new LineBorder(BORDER_BLUE, 1, true),
+                new EmptyBorder(4, 10, 4, 10)
+        ));
+        JLabel searchIcon = new JLabel(new SearchGlassIcon(15, 15, PRIMARY_BLUE));
+        searchField = new JTextField();
+        searchField.putClientProperty("JTextField.placeholderText", "Search ID, elevator, type, tech...");
+        searchField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        searchField.setForeground(SIDEBAR_BG);
+        searchField.setBorder(BorderFactory.createEmptyBorder());
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterTable(); }
+        });
+        searchBox.add(searchIcon, BorderLayout.WEST);
+        searchBox.add(searchField, BorderLayout.CENTER);
+
+        JPanel rightSearchWrap = new JPanel(new GridBagLayout());
+        rightSearchWrap.setOpaque(false);
+        rightSearchWrap.add(searchBox);
+
+        banner.add(titleGroup, BorderLayout.WEST);
+        banner.add(rightSearchWrap, BorderLayout.EAST);
+        return banner;
+    }
+
     private JPanel createStatsRow() {
         JPanel grid = new JPanel(new GridLayout(1, 4, 14, 0));
         grid.setOpaque(false);
-        grid.setPreferredSize(new Dimension(0, 82));
+        grid.setPreferredSize(new Dimension(0, 76));
 
         lblTotalVisits = new JLabel("0");
         lblCompleted = new JLabel("0");
@@ -235,7 +231,7 @@ public class MaintenanceVisitForm extends JFrame {
         card.setBackground(Color.WHITE);
         card.setBorder(new CompoundBorder(
                 new LineBorder(BORDER_BLUE, 1, true),
-                new EmptyBorder(12, 16, 12, 16)));
+                new EmptyBorder(10, 16, 10, 14)));
 
         JLabel iconLbl = new JLabel(icon, SwingConstants.CENTER);
         iconLbl.setPreferredSize(new Dimension(34, 34));
@@ -264,7 +260,6 @@ public class MaintenanceVisitForm extends JFrame {
         JPanel card = new JPanel(new BorderLayout());
         card.setBackground(Color.WHITE);
         card.setBorder(new LineBorder(BORDER_BLUE, 1, true));
-        card.setPreferredSize(new Dimension(0, 185));
 
         String[] columns = {
             "Maintenance ID", "Elevator", "Visit Date", "Type", "Technician", "Cost"
@@ -278,7 +273,7 @@ public class MaintenanceVisitForm extends JFrame {
         };
 
         maintenanceTable = new JTable(tableModel);
-        maintenanceTable.setRowHeight(34);
+        maintenanceTable.setRowHeight(36);
         maintenanceTable.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         maintenanceTable.setShowVerticalLines(false);
         maintenanceTable.setGridColor(CONTENT_BG);
@@ -290,7 +285,7 @@ public class MaintenanceVisitForm extends JFrame {
         header.setFont(new Font("Segoe UI", Font.BOLD, 13));
         header.setBackground(TABLE_HEADER_BG);
         header.setForeground(SIDEBAR_BG);
-        header.setPreferredSize(new Dimension(0, 36));
+        header.setPreferredSize(new Dimension(0, 38));
 
         ((DefaultTableCellRenderer) header.getDefaultRenderer())
                 .setHorizontalAlignment(SwingConstants.CENTER);
@@ -307,18 +302,15 @@ public class MaintenanceVisitForm extends JFrame {
                 return c;
             }
         };
-
         centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
 
         for (int i = 0; i < columns.length; i++) {
-            maintenanceTable.getColumnModel().getColumn(i)
-                    .setCellRenderer(centerRenderer);
+            maintenanceTable.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
         }
 
         maintenanceTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int viewRow = maintenanceTable.getSelectedRow();
-
                 if (viewRow >= 0) {
                     int modelRow = maintenanceTable.convertRowIndexToModel(viewRow);
                     fillFormFromTable(modelRow);
@@ -343,7 +335,7 @@ public class MaintenanceVisitForm extends JFrame {
 
         formTitleLabel = new JLabel(
                 "Add Maintenance Record",
-                new PlusCircleIcon(16, 16, PRIMARY_BLUE),
+                new PlusCircleIcon(17, 17, PRIMARY_BLUE),
                 SwingConstants.LEFT);
         formTitleLabel.setIconTextGap(8);
         formTitleLabel.setFont(new Font("Segoe UI", Font.BOLD, 15));
@@ -390,7 +382,7 @@ public class MaintenanceVisitForm extends JFrame {
 
         JPanel reportPanel = new JPanel(new BorderLayout(0, 4));
         reportPanel.setOpaque(false);
-        reportPanel.setPreferredSize(new Dimension(210, 0));
+        reportPanel.setPreferredSize(new Dimension(220, 0));
 
         JLabel lblReport = new JLabel("Technical Report:");
         lblReport.setFont(new Font("Segoe UI", Font.PLAIN, 12));
@@ -421,7 +413,7 @@ public class MaintenanceVisitForm extends JFrame {
         btnSave.setBackground(SIDEBAR_BG);
         btnSave.setForeground(Color.WHITE);
         btnSave.setFocusPainted(false);
-        btnSave.setPreferredSize(new Dimension(105, 34));
+        btnSave.setPreferredSize(new Dimension(110, 34));
         btnSave.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnSave.putClientProperty("JButton.buttonType", "roundRect");
         btnSave.addActionListener(e -> saveVisit());
@@ -433,7 +425,7 @@ public class MaintenanceVisitForm extends JFrame {
         btnCancel.setBackground(TABLE_HEADER_BG);
         btnCancel.setForeground(SIDEBAR_BG);
         btnCancel.setFocusPainted(false);
-        btnCancel.setPreferredSize(new Dimension(105, 34));
+        btnCancel.setPreferredSize(new Dimension(110, 34));
         btnCancel.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnCancel.putClientProperty("JButton.buttonType", "roundRect");
         btnCancel.addActionListener(e -> clearForm());
@@ -445,7 +437,7 @@ public class MaintenanceVisitForm extends JFrame {
         btnDelete.setBackground(DANGER_RED);
         btnDelete.setForeground(Color.WHITE);
         btnDelete.setFocusPainted(false);
-        btnDelete.setPreferredSize(new Dimension(100, 34));
+        btnDelete.setPreferredSize(new Dimension(105, 34));
         btnDelete.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnDelete.putClientProperty("JButton.buttonType", "roundRect");
         btnDelete.setVisible(false);
@@ -559,10 +551,8 @@ public class MaintenanceVisitForm extends JFrame {
                 super.getListCellRendererComponent(
                         list, value, index, isSelected, cellHasFocus);
 
-                if (value instanceof Elevator) {
-                    Elevator el = (Elevator) value;
-                    setText(formatElevatorCode(el.getElevatorId())
-                            + " - " + el.getModel());
+                if (value instanceof Elevator el) {
+                    setText(formatElevatorCode(el.getElevatorId()) + " - " + el.getModel());
                 }
                 return this;
             }
@@ -577,12 +567,10 @@ public class MaintenanceVisitForm extends JFrame {
                 super.getListCellRendererComponent(
                         list, value, index, isSelected, cellHasFocus);
 
-                if (value instanceof Employee) {
-                    Employee emp = (Employee) value;
+                if (value instanceof Employee emp) {
                     String fullName =
                             (emp.getFirstName() != null ? emp.getFirstName() : "")
-                            + (emp.getLastName() != null
-                                    ? " " + emp.getLastName() : "");
+                            + (emp.getLastName() != null ? " " + emp.getLastName() : "");
                     setText(fullName.trim() + " (" + emp.getJobTitle() + ")");
                 }
                 return this;
@@ -597,42 +585,33 @@ public class MaintenanceVisitForm extends JFrame {
     private void loadComboBoxes() {
         try {
             elevatorLabels.clear();
-
             List<Elevator> elevators = elevatorDAO.getAllElevators();
-            DefaultComboBoxModel<Elevator> elevatorModel =
-                    new DefaultComboBoxModel<>();
+            DefaultComboBoxModel<Elevator> elevatorModel = new DefaultComboBoxModel<>();
 
             for (Elevator el : elevators) {
                 elevatorModel.addElement(el);
-                elevatorLabels.put(
-                        el.getElevatorId(),
-                        formatElevatorCode(el.getElevatorId()));
+                elevatorLabels.put(el.getElevatorId(), formatElevatorCode(el.getElevatorId()));
             }
-
             elevatorComboBox.setModel(elevatorModel);
 
             technicianLabels.clear();
-
             List<Employee> employees = employeeDAO.getAllEmployees();
-            DefaultComboBoxModel<Employee> empModel =
-                    new DefaultComboBoxModel<>();
+            DefaultComboBoxModel<Employee> empModel = new DefaultComboBoxModel<>();
 
             for (Employee emp : employees) {
                 String fullName =
                         ((emp.getFirstName() != null ? emp.getFirstName() : "")
-                        + (emp.getLastName() != null
-                                ? " " + emp.getLastName() : "")).trim();
+                        + (emp.getLastName() != null ? " " + emp.getLastName() : "")).trim();
 
                 technicianLabels.put(
                         emp.getEmployeeId(),
                         fullName.isEmpty() ? ("#" + emp.getEmployeeId()) : fullName);
 
                 if (emp.getJobTitle() != null
-                        && emp.getJobTitle().toLowerCase().contains("technician")) {
+                        && emp.getJobTitle().toLowerCase(Locale.ROOT).contains("technician")) {
                     empModel.addElement(emp);
                 }
             }
-
             employeeComboBox.setModel(empModel);
 
         } catch (SQLException ex) {
@@ -640,11 +619,9 @@ public class MaintenanceVisitForm extends JFrame {
         }
     }
 
-    // Returns false if the employee is missing or the database lookup fails.
     private boolean ensureEmployeeInComboBox(int employeeId) {
         for (int i = 0; i < employeeComboBox.getItemCount(); i++) {
             Employee item = employeeComboBox.getItemAt(i);
-
             if (item.getEmployeeId() == employeeId) {
                 employeeComboBox.setSelectedIndex(i);
                 return true;
@@ -653,7 +630,6 @@ public class MaintenanceVisitForm extends JFrame {
 
         try {
             Employee emp = employeeDAO.getEmployeeById(employeeId);
-
             if (emp == null) {
                 employeeComboBox.setSelectedItem(null);
                 showValidationError(
@@ -664,7 +640,6 @@ public class MaintenanceVisitForm extends JFrame {
 
             DefaultComboBoxModel<Employee> model =
                     (DefaultComboBoxModel<Employee>) employeeComboBox.getModel();
-
             model.addElement(emp);
             employeeComboBox.setSelectedItem(emp);
             return true;
@@ -676,14 +651,11 @@ public class MaintenanceVisitForm extends JFrame {
         }
     }
 
-    // Empty optional date fields return null. Non-empty dates must be MM/dd/yyyy.
     private LocalDate parseDateFlexible(String raw) throws DateTimeParseException {
         String trimmed = raw.trim();
-
         if (trimmed.isEmpty()) {
             return null;
         }
-
         return LocalDate.parse(trimmed, DISPLAY_DATE_FMT);
     }
 
@@ -707,8 +679,7 @@ public class MaintenanceVisitForm extends JFrame {
         BigDecimal cost = new BigDecimal(costText);
 
         if (id <= 0) {
-            throw new IllegalArgumentException(
-                    "Maintenance ID must be greater than zero.");
+            throw new IllegalArgumentException("Maintenance ID must be greater than zero.");
         }
 
         if (cost.compareTo(BigDecimal.ZERO) < 0) {
@@ -719,24 +690,19 @@ public class MaintenanceVisitForm extends JFrame {
         LocalDate endDate = parseDateFlexible(endDateField.getText());
         LocalDate visitDate = parseDateFlexible(visitDateText);
 
-        if (startDate != null && endDate != null
-                && endDate.isBefore(startDate)) {
-            throw new IllegalArgumentException(
-                    "End Date cannot be earlier than Start Date.");
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("End Date cannot be earlier than Start Date.");
         }
 
-        Elevator selectedElevator =
-                (Elevator) elevatorComboBox.getSelectedItem();
-        Employee selectedEmployee =
-                (Employee) employeeComboBox.getSelectedItem();
+        Elevator selectedElevator = (Elevator) elevatorComboBox.getSelectedItem();
+        Employee selectedEmployee = (Employee) employeeComboBox.getSelectedItem();
 
         if (selectedElevator == null) {
             throw new IllegalArgumentException("Please select an elevator.");
         }
 
         if (selectedEmployee == null) {
-            throw new IllegalArgumentException(
-                    "Please select an assigned technician.");
+            throw new IllegalArgumentException("Please select an assigned technician.");
         }
 
         String report = technicalReportArea.getText().trim();
@@ -767,10 +733,8 @@ public class MaintenanceVisitForm extends JFrame {
                         isEditMode
                                 ? "Maintenance record updated successfully!"
                                 : "Maintenance record saved successfully!");
-
                 clearForm();
                 loadMaintenanceVisits();
-
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -780,11 +744,9 @@ public class MaintenanceVisitForm extends JFrame {
             }
 
         } catch (NumberFormatException ex) {
-            showValidationError(
-                    "Please enter valid numeric values for Maintenance ID and Cost.");
+            showValidationError("Please enter valid numeric values for Maintenance ID and Cost.");
         } catch (DateTimeParseException ex) {
-            showValidationError(
-                    "Please enter valid dates in format MM/dd/yyyy.");
+            showValidationError("Please enter valid dates in format MM/dd/yyyy.");
         } catch (IllegalArgumentException ex) {
             showValidationError(ex.getMessage());
         } catch (SQLException ex) {
@@ -794,19 +756,15 @@ public class MaintenanceVisitForm extends JFrame {
 
     private void deleteVisit() {
         String idText = maintenanceIdField.getText().trim();
-
         if (idText.isEmpty()) {
-            showValidationError(
-                    "Please select or enter a Maintenance ID to delete.");
+            showValidationError("Please select or enter a Maintenance ID to delete.");
             return;
         }
 
         try {
             int id = Integer.parseInt(idText);
-
             if (id <= 0) {
-                showValidationError(
-                        "Maintenance ID must be greater than zero.");
+                showValidationError("Maintenance ID must be greater than zero.");
                 return;
             }
 
@@ -818,16 +776,12 @@ public class MaintenanceVisitForm extends JFrame {
 
             if (confirm == JOptionPane.YES_OPTION) {
                 boolean deleted = maintenanceDAO.deleteMaintenanceVisit(id);
-
                 if (deleted) {
-                    JOptionPane.showMessageDialog(
-                            this, "Maintenance record deleted successfully!");
+                    JOptionPane.showMessageDialog(this, "Maintenance record deleted successfully!");
                     clearForm();
                     loadMaintenanceVisits();
                 } else {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "No maintenance record found with this ID.");
+                    JOptionPane.showMessageDialog(this, "No maintenance record found with this ID.");
                 }
             }
 
@@ -840,67 +794,72 @@ public class MaintenanceVisitForm extends JFrame {
 
     private void loadMaintenanceVisits() {
         try {
-            visits = maintenanceDAO.getAllMaintenanceVisits();
-
-            if (visits == null) {
-                visits = new ArrayList<>();
+            allVisits = maintenanceDAO.getAllMaintenanceVisits();
+            if (allVisits == null) {
+                allVisits = new ArrayList<>();
             }
-
             updateStats();
-            tableModel.setRowCount(0);
-
-            for (MaintenanceVisit v : visits) {
-                String elevText = elevatorLabels.getOrDefault(
-                        v.getElevatorId(),
-                        formatElevatorCode(v.getElevatorId()));
-
-                String techText = technicianLabels.getOrDefault(
-                        v.getAssignedTechnicianId(),
-                        "#" + v.getAssignedTechnicianId());
-
-                String dateText = v.getVisitDate() != null
-                        ? v.getVisitDate().format(DISPLAY_DATE_FMT)
-                        : "—";
-
-                String costText = v.getCost() != null
-                        ? String.format("$%.2f", v.getCost())
-                        : "$0.00";
-
-                tableModel.addRow(new Object[]{
-                    v.getMaintenanceId(),
-                    elevText,
-                    dateText,
-                    v.getMaintenanceType(),
-                    techText,
-                    costText
-                });
-            }
-
+            filterTable();
         } catch (SQLException ex) {
             showDatabaseError(ex);
         }
     }
 
+    private void filterTable() {
+        String query = searchField != null ? searchField.getText().trim().toLowerCase(Locale.ROOT) : "";
+        displayedVisits = new ArrayList<>();
+
+        for (MaintenanceVisit v : allVisits) {
+            String idStr = String.valueOf(v.getMaintenanceId());
+            String elevText = elevatorLabels.getOrDefault(
+                    v.getElevatorId(), formatElevatorCode(v.getElevatorId())).toLowerCase(Locale.ROOT);
+            String techText = technicianLabels.getOrDefault(
+                    v.getAssignedTechnicianId(), "#" + v.getAssignedTechnicianId()).toLowerCase(Locale.ROOT);
+            String typeText = v.getMaintenanceType() != null ? v.getMaintenanceType().toLowerCase(Locale.ROOT) : "";
+
+            if (query.isEmpty() || idStr.contains(query) || elevText.contains(query)
+                    || techText.contains(query) || typeText.contains(query)) {
+                displayedVisits.add(v);
+            }
+        }
+
+        tableModel.setRowCount(0);
+        for (MaintenanceVisit v : displayedVisits) {
+            String elevText = elevatorLabels.getOrDefault(
+                    v.getElevatorId(), formatElevatorCode(v.getElevatorId()));
+            String techText = technicianLabels.getOrDefault(
+                    v.getAssignedTechnicianId(), "#" + v.getAssignedTechnicianId());
+            String dateText = v.getVisitDate() != null
+                    ? v.getVisitDate().format(DISPLAY_DATE_FMT) : "—";
+            String costText = v.getCost() != null
+                    ? String.format("$%.2f", v.getCost()) : "$0.00";
+
+            tableModel.addRow(new Object[]{
+                v.getMaintenanceId(),
+                elevText,
+                dateText,
+                v.getMaintenanceType(),
+                techText,
+                costText
+            });
+        }
+    }
+
     private void updateStats() {
-        int total = visits.size();
+        int total = allVisits.size();
         int completed = 0;
         int upcoming = 0;
 
         BigDecimal sumCost = BigDecimal.ZERO;
         LocalDate today = LocalDate.now();
 
-        for (MaintenanceVisit v : visits) {
+        for (MaintenanceVisit v : allVisits) {
             if (v.getCost() != null) {
                 sumCost = sumCost.add(v.getCost());
             }
-
-            // A record is counted as completed when EndDate is present.
             if (v.getEndDate() != null) {
                 completed++;
-
-            // Upcoming means VisitDate is today/future and EndDate is absent.
-            } else if (v.getVisitDate() != null
-                    && !v.getVisitDate().isBefore(today)) {
+            } else if (v.getVisitDate() != null && !v.getVisitDate().isBefore(today)) {
                 upcoming++;
             }
         }
@@ -912,15 +871,14 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private void fillFormFromTable(int modelRow) {
-        if (modelRow < 0 || modelRow >= visits.size()) {
+        if (modelRow < 0 || modelRow >= displayedVisits.size()) {
             return;
         }
 
-        MaintenanceVisit v = visits.get(modelRow);
+        MaintenanceVisit v = displayedVisits.get(modelRow);
 
         isEditMode = true;
-        formTitleLabel.setText(
-                "Edit Maintenance Record #" + v.getMaintenanceId());
+        formTitleLabel.setText("Edit Maintenance Record #" + v.getMaintenanceId());
         btnSave.setText("Update");
         btnDelete.setVisible(true);
 
@@ -928,34 +886,21 @@ public class MaintenanceVisitForm extends JFrame {
         maintenanceIdField.setEditable(false);
 
         startDateField.setText(
-                v.getStartDate() != null
-                        ? v.getStartDate().format(DISPLAY_DATE_FMT) : "");
-
+                v.getStartDate() != null ? v.getStartDate().format(DISPLAY_DATE_FMT) : "");
         endDateField.setText(
-                v.getEndDate() != null
-                        ? v.getEndDate().format(DISPLAY_DATE_FMT) : "");
-
+                v.getEndDate() != null ? v.getEndDate().format(DISPLAY_DATE_FMT) : "");
         visitDateField.setText(
-                v.getVisitDate() != null
-                        ? v.getVisitDate().format(DISPLAY_DATE_FMT) : "");
+                v.getVisitDate() != null ? v.getVisitDate().format(DISPLAY_DATE_FMT) : "");
 
         maintenanceTypeCombo.setSelectedItem(
-                v.getMaintenanceType() != null
-                        ? v.getMaintenanceType() : "Preventive");
+                v.getMaintenanceType() != null ? v.getMaintenanceType() : "Preventive");
 
-        costField.setText(
-                v.getCost() != null ? v.getCost().toPlainString() : "");
+        costField.setText(v.getCost() != null ? v.getCost().toPlainString() : "");
+        technicalReportArea.setText(v.getTechnicalReport() != null ? v.getTechnicalReport() : "");
 
-        technicalReportArea.setText(
-                v.getTechnicalReport() != null
-                        ? v.getTechnicalReport() : "");
-
-        // Find the exact elevator linked to this maintenance record.
         boolean elevatorFound = false;
-
         for (int i = 0; i < elevatorComboBox.getItemCount(); i++) {
             Elevator elevator = elevatorComboBox.getItemAt(i);
-
             if (elevator.getElevatorId() == v.getElevatorId()) {
                 elevatorComboBox.setSelectedIndex(i);
                 elevatorFound = true;
@@ -970,7 +915,6 @@ public class MaintenanceVisitForm extends JFrame {
                     + "Please select a valid elevator before saving.");
         }
 
-        // Select the exact assigned employee, or leave the selection empty.
         ensureEmployeeInComboBox(v.getAssignedTechnicianId());
     }
 
@@ -992,13 +936,11 @@ public class MaintenanceVisitForm extends JFrame {
         if (maintenanceTypeCombo.getItemCount() > 0) {
             maintenanceTypeCombo.setSelectedIndex(0);
         }
-
         if (elevatorComboBox.getItemCount() > 0) {
             elevatorComboBox.setSelectedIndex(0);
         } else {
             elevatorComboBox.setSelectedItem(null);
         }
-
         if (employeeComboBox.getItemCount() > 0) {
             employeeComboBox.setSelectedIndex(0);
         } else {
@@ -1009,19 +951,21 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private void showValidationError(String msg) {
-        JOptionPane.showMessageDialog(
-                this, msg, "Validation Error", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, msg, "Validation Error", JOptionPane.WARNING_MESSAGE);
     }
 
     private void showDatabaseError(SQLException ex) {
-        JOptionPane.showMessageDialog(
-                this,
-                "Database Error:\n" + ex.getMessage(),
-                "Error",
-                JOptionPane.ERROR_MESSAGE);
+        String state = ex.getSQLState();
+        String msg = switch (state != null ? state : "") {
+            case "23505" -> "Maintenance ID already exists.";
+            case "23503" -> "Operation blocked by foreign key constraint (check Elevator ID, Technician ID, or linked invoices/parts).";
+            case "23514" -> "Database constraint violated (check Cost >= 0 or End Date >= Start Date).";
+            default -> "Database Error:\n" + ex.getMessage();
+        };
+        JOptionPane.showMessageDialog(this, msg, "SQL Error", JOptionPane.ERROR_MESSAGE);
     }
 
-    // Custom icons drawn with Graphics2D.
+
     private abstract static class BaseIcon implements Icon {
         protected final int w;
         protected final int h;
@@ -1033,15 +977,8 @@ public class MaintenanceVisitForm extends JFrame {
             this.color = color;
         }
 
-        @Override
-        public int getIconWidth() {
-            return w;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return h;
-        }
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
 
         protected Graphics2D prepare(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -1053,11 +990,20 @@ public class MaintenanceVisitForm extends JFrame {
         }
     }
 
-    private static class MiniCalendarIcon extends BaseIcon {
-        MiniCalendarIcon(int w, int h, Color color) {
-            super(w, h, color);
+    private static class SearchGlassIcon extends BaseIcon {
+        SearchGlassIcon(int w, int h, Color color) { super(w, h, color); }
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = prepare(g);
+            g2.setStroke(new BasicStroke(1.8f));
+            g2.drawOval(x + 2, y + 2, 9, 9);
+            g2.drawLine(x + 10, y + 10, x + 14, y + 14);
+            g2.dispose();
         }
+    }
 
+    private static class MiniCalendarIcon extends BaseIcon {
+        MiniCalendarIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
@@ -1072,7 +1018,7 @@ public class MaintenanceVisitForm extends JFrame {
         }
     }
 
-    private static class WrenchIcon extends BaseIcon {
+   private static class WrenchIcon extends BaseIcon {
         WrenchIcon(int w, int h, Color color) {
             super(w, h, color);
         }
@@ -1080,19 +1026,36 @@ public class MaintenanceVisitForm extends JFrame {
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
-            g2.setStroke(new BasicStroke(
-                    2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawLine(x + 4, y + h - 4, x + w - 5, y + 5);
-            g2.drawOval(x + w - 9, y + 1, 7, 7);
+            double s = Math.min(w, h) / 28.0;
+
+            java.awt.geom.AffineTransform old = g2.getTransform();
+            g2.translate(x + w / 2.0, y + h / 2.0);
+            g2.scale(s, s);
+            g2.rotate(Math.toRadians(-45));
+
+            g2.setColor(color);
+            g2.fillRoundRect(-13, -3, 18, 6, 6, 6);
+
+            java.awt.geom.Area head = new java.awt.geom.Area(
+                    new java.awt.geom.Ellipse2D.Double(1, -7.5, 14, 15)
+            );
+
+            java.awt.geom.Area jawCut = new java.awt.geom.Area(
+                    new java.awt.geom.RoundRectangle2D.Double(7, -3.5, 9, 7, 3, 3)
+            );
+            head.subtract(jawCut);
+            g2.fill(head);
+
+            g2.setColor(TABLE_HEADER_BG);
+           g2.fill(new java.awt.geom.Ellipse2D.Double(-11, -1.5, 3, 3));
+
+            g2.setTransform(old);
             g2.dispose();
         }
     }
 
     private static class CalendarIcon extends BaseIcon {
-        CalendarIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        CalendarIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
@@ -1106,17 +1069,13 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class CheckCircleIcon extends BaseIcon {
-        CheckCircleIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        CheckCircleIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
             g2.fillOval(x + 3, y + 3, w - 6, h - 6);
             g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(
-                    2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x + 8, y + 14, x + 12, y + 18);
             g2.drawLine(x + 12, y + 18, x + 20, y + 10);
             g2.dispose();
@@ -1124,27 +1083,20 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class ClockIcon extends BaseIcon {
-        ClockIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        ClockIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
             g2.setStroke(new BasicStroke(2.2f));
             g2.drawOval(x + 3, y + 3, w - 6, h - 6);
             g2.drawLine(x + w / 2, y + 8, x + w / 2, y + h / 2);
-            g2.drawLine(
-                    x + w / 2, y + h / 2, x + w - 9, y + h / 2);
+            g2.drawLine(x + w / 2, y + h / 2, x + w - 9, y + h / 2);
             g2.dispose();
         }
     }
 
     private static class DollarCircleIcon extends BaseIcon {
-        DollarCircleIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        DollarCircleIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
@@ -1160,17 +1112,13 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class PlusCircleIcon extends BaseIcon {
-        PlusCircleIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        PlusCircleIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
             g2.fillOval(x + 1, y + 1, w - 2, h - 2);
             g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(
-                    2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x + w / 2, y + 4, x + w / 2, y + h - 4);
             g2.drawLine(x + 4, y + h / 2, x + w - 4, y + h / 2);
             g2.dispose();
@@ -1178,10 +1126,7 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class SaveDiskIcon extends BaseIcon {
-        SaveDiskIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        SaveDiskIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
@@ -1193,15 +1138,11 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class CancelCrossIcon extends BaseIcon {
-        CancelCrossIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        CancelCrossIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
-            g2.setStroke(new BasicStroke(
-                    2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x + 2, y + 2, x + w - 2, y + h - 2);
             g2.drawLine(x + w - 2, y + 2, x + 2, y + h - 2);
             g2.dispose();
@@ -1209,15 +1150,11 @@ public class MaintenanceVisitForm extends JFrame {
     }
 
     private static class TrashBinIcon extends BaseIcon {
-        TrashBinIcon(int w, int h, Color color) {
-            super(w, h, color);
-        }
-
+        TrashBinIcon(int w, int h, Color color) { super(w, h, color); }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = prepare(g);
-            g2.setStroke(new BasicStroke(
-                    1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x + 2, y + 3, x + w - 2, y + 3);
             g2.drawLine(x + 4, y + 1, x + w - 4, y + 1);
             g2.drawRect(x + 3, y + 4, w - 6, h - 5);
@@ -1227,7 +1164,6 @@ public class MaintenanceVisitForm extends JFrame {
 
     public static void main(String[] args) {
         FlatLightLaf.setup();
-        SwingUtilities.invokeLater(
-                () -> new MaintenanceVisitForm().setVisible(true));
+        SwingUtilities.invokeLater(() -> new MaintenanceVisitForm().setVisible(true));
     }
 }

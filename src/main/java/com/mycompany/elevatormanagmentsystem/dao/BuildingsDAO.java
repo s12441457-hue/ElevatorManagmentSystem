@@ -22,7 +22,7 @@ public class BuildingsDAO {
         this.connection = connection;
     }
 
-    // Add a new building.
+    
     public boolean addBuilding(Building building) throws SQLException {
 
         validateBuilding(building);
@@ -52,7 +52,7 @@ public class BuildingsDAO {
         }
     }
 
-    // Get all buildings.
+  
     public List<Building> getBuildings() throws SQLException {
 
         List<Building> buildings = new ArrayList<>();
@@ -73,7 +73,7 @@ public class BuildingsDAO {
         return buildings;
     }
 
-    // Get buildings belonging to a specific client.
+    
     public List<Building> getBuildingsByClientId(int clientId)
             throws SQLException {
 
@@ -106,7 +106,7 @@ public class BuildingsDAO {
         return buildings;
     }
 
-    // Get one building by its ID.
+   
     public Building getBuildingById(int buildingId)
             throws SQLException {
 
@@ -136,7 +136,7 @@ public class BuildingsDAO {
         return null;
     }
 
-    // Update an existing building.
+  
     public boolean updateBuilding(Building building)
             throws SQLException {
 
@@ -168,7 +168,7 @@ public class BuildingsDAO {
         }
     }
 
-    // Delete a building by its ID.
+   
     public boolean deleteBuilding(int buildingId)
             throws SQLException {
 
@@ -189,7 +189,7 @@ public class BuildingsDAO {
         }
     }
 
-    // Validate building data according to the database structure.
+    
     private void validateBuilding(Building building) {
 
         if (building == null) {
@@ -273,7 +273,7 @@ public class BuildingsDAO {
         return value == null || value.trim().isEmpty();
     }
 
-    // Store an optional text field as SQL NULL when empty.
+
     private void setNullableString(
             PreparedStatement stmt,
             int parameterIndex,
@@ -287,7 +287,6 @@ public class BuildingsDAO {
         }
     }
 
-    // Convert a database row into a Building object.
     private Building mapRowToBuilding(ResultSet rs)
             throws SQLException {
 

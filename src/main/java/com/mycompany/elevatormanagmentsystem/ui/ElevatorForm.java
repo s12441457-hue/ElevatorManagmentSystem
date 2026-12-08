@@ -2,12 +2,17 @@ package com.mycompany.elevatormanagmentsystem.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.dao.ElevatorDAO;
+import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.Elevator;
+import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
+
 import java.awt.*;
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.DocumentEvent;
@@ -16,6 +21,7 @@ import javax.swing.table.*;
 
 public class ElevatorForm extends JFrame {
 
+    private final Connection connection;
     private final ElevatorDAO elevatorDAO = new ElevatorDAO();
     private List<Elevator> allElevators = new ArrayList<>();
     private DefaultTableModel tableModel;
@@ -24,7 +30,6 @@ public class ElevatorForm extends JFrame {
     private JLabel countLabel;
 
     private static final Color SIDEBAR_BG = new Color(18, 63, 119);
-    private static final Color SIDEBAR_ACTIVE = new Color(36, 99, 175);
     private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
     private static final Color CONTENT_BG = new Color(240, 245, 252);
     private static final Color TABLE_HEADER_BG = new Color(226, 236, 249);
@@ -32,6 +37,12 @@ public class ElevatorForm extends JFrame {
     private static final Color DANGER_RED = new Color(220, 53, 69);
 
     public ElevatorForm() {
+        this(getSafeConnection());
+    }
+
+    public ElevatorForm(Connection connection) {
+        this.connection = connection;
+
         setTitle("Elevator Management System");
         setSize(1150, 700);
         setMinimumSize(new Dimension(950, 600));
@@ -39,105 +50,29 @@ public class ElevatorForm extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        add(createSidebar(), BorderLayout.WEST);
+        add(new SidebarPanel(this, "Elevators", this.connection), BorderLayout.WEST);
         add(createMainContent(), BorderLayout.CENTER);
 
         loadElevators();
     }
 
-    private void applyWindowMatch(JFrame target) {
-        target.setSize(getSize());
-        target.setLocation(getLocation());
-        if ((getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH) {
-            target.setExtendedState(JFrame.MAXIMIZED_BOTH);
+    private static Connection getSafeConnection() {
+        try {
+            return DBConnection.getConnection();
+        } catch (SQLException ex) {
+            return null;
         }
-    }
-
-    private JPanel createSidebar() {
-        JPanel sidebar = new JPanel(new BorderLayout());
-        sidebar.setBackground(SIDEBAR_BG);
-        sidebar.setPreferredSize(new Dimension(220, 0));
-
-        JPanel logoPanel = new JPanel();
-        logoPanel.setBackground(SIDEBAR_BG);
-        logoPanel.setBorder(new EmptyBorder(25, 15, 25, 15));
-        logoPanel.setLayout(new BoxLayout(logoPanel, BoxLayout.Y_AXIS));
-
-        JLabel iconLabel = new JLabel("🏢", SwingConstants.CENTER);
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 36));
-        iconLabel.setForeground(Color.WHITE);
-        iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel titleLabel = new JLabel("<html><center>Elevator<br>Management<br>System</center></html>", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        titleLabel.setForeground(Color.WHITE);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        logoPanel.add(iconLabel);
-        logoPanel.add(Box.createVerticalStrut(8));
-        logoPanel.add(titleLabel);
-
-        JPanel menuPanel = new JPanel();
-        menuPanel.setBackground(SIDEBAR_BG);
-        menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
-        menuPanel.setBorder(new EmptyBorder(10, 12, 10, 12));
-
-        String[] items = {"Dashboard", "Employees", "Projects", "Elevators", "Maintenance", "Spare Parts", "Invoices"};
-        for (String item : items) {
-            JButton btn = createSidebarButton(item, item.equals("Elevators"));
-            if (item.equals("Employees")) {
-                btn.addActionListener(e -> {
-                    EmployeeForm next = new EmployeeForm();
-                    applyWindowMatch(next);
-                    next.setVisible(true);
-                    dispose();
-                });
-            }
-            menuPanel.add(btn);
-            menuPanel.add(Box.createVerticalStrut(6));
-        }
-
-        JPanel bottomPanel = new JPanel();
-        bottomPanel.setBackground(SIDEBAR_BG);
-        bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
-        bottomPanel.setBorder(new EmptyBorder(10, 12, 20, 12));
-        bottomPanel.add(createSidebarButton("Settings", false));
-        bottomPanel.add(Box.createVerticalStrut(6));
-        JButton logoutBtn = createSidebarButton("Logout", false);
-        logoutBtn.addActionListener(e -> System.exit(0));
-        bottomPanel.add(logoutBtn);
-
-        sidebar.add(logoPanel, BorderLayout.NORTH);
-        sidebar.add(menuPanel, BorderLayout.CENTER);
-        sidebar.add(bottomPanel, BorderLayout.SOUTH);
-        return sidebar;
-    }
-
-    private JButton createSidebarButton(String text, boolean active) {
-        JButton btn = new JButton("  " + text);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setFont(new Font("Segoe UI", active ? Font.BOLD : Font.PLAIN, 14));
-        btn.setForeground(Color.WHITE);
-        btn.setBackground(active ? SIDEBAR_ACTIVE : SIDEBAR_BG);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btn.putClientProperty("JButton.buttonType", "roundRect");
-        return btn;
     }
 
     private JPanel createMainContent() {
-        JPanel main = new JPanel(new BorderLayout(0, 18));
+        JPanel main = new JPanel(new BorderLayout(0, 14));
         main.setBackground(CONTENT_BG);
-        main.setBorder(new EmptyBorder(25, 28, 25, 28));
+        main.setBorder(new EmptyBorder(16, 22, 18, 22));
 
-        JPanel topSection = new JPanel(new BorderLayout(0, 15));
+        JPanel topSection = new JPanel(new BorderLayout(0, 14));
         topSection.setOpaque(false);
 
-        JLabel headerTitle = new JLabel("🏢  Elevator Management");
-        headerTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
-        headerTitle.setForeground(SIDEBAR_BG);
+        topSection.add(createHeaderBanner(), BorderLayout.NORTH);
 
         JPanel toolbar = new JPanel(new BorderLayout(16, 0));
         toolbar.setOpaque(false);
@@ -151,7 +86,7 @@ public class ElevatorForm extends JFrame {
 
         JLabel searchIcon = new JLabel(new SearchGlassIcon(16, 16, PRIMARY_BLUE));
         searchField = new JTextField();
-        searchField.putClientProperty("JTextField.placeholderText", "Search by Model, Serial Number...");
+        searchField.putClientProperty("JTextField.placeholderText", "Search by Model, Serial Number, or ID...");
         searchField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         searchField.setForeground(SIDEBAR_BG);
         searchField.setBorder(BorderFactory.createEmptyBorder());
@@ -176,7 +111,6 @@ public class ElevatorForm extends JFrame {
         toolbar.add(searchBox, BorderLayout.CENTER);
         toolbar.add(addButton, BorderLayout.EAST);
 
-        topSection.add(headerTitle, BorderLayout.NORTH);
         topSection.add(toolbar, BorderLayout.SOUTH);
 
         JPanel tableCard = new JPanel(new BorderLayout());
@@ -257,6 +191,59 @@ public class ElevatorForm extends JFrame {
         return main;
     }
 
+    private JPanel createHeaderBanner() {
+        JPanel banner = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON
+                );
+                GradientPaint gp = new GradientPaint(
+                        0, 0, TABLE_HEADER_BG,
+                        getWidth(), 0, PRIMARY_BLUE
+                );
+                g2.setPaint(gp);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+            }
+        };
+
+        banner.setOpaque(false);
+        banner.setBorder(new CompoundBorder(
+                new LineBorder(BORDER_BLUE, 1, true),
+                new EmptyBorder(12, 18, 12, 18)
+        ));
+
+        JPanel titleGroup = new JPanel(new BorderLayout(14, 2));
+        titleGroup.setOpaque(false);
+
+        JLabel iconLbl = new JLabel(new ElevatorShaftIcon(34, 34, PRIMARY_BLUE));
+
+        JLabel titleLbl = new JLabel("Elevators Management");
+        titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        titleLbl.setForeground(SIDEBAR_BG);
+
+        JLabel subLbl = new JLabel("Monitor and manage elevator units across buildings");
+        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subLbl.setForeground(PRIMARY_BLUE);
+
+        JPanel textStack = new JPanel();
+        textStack.setOpaque(false);
+        textStack.setLayout(new BoxLayout(textStack, BoxLayout.Y_AXIS));
+        textStack.add(titleLbl);
+        textStack.add(subLbl);
+
+        titleGroup.add(iconLbl, BorderLayout.WEST);
+        titleGroup.add(textStack, BorderLayout.CENTER);
+
+        banner.add(titleGroup, BorderLayout.WEST);
+
+        return banner;
+    }
+
     private void loadElevators() {
         try {
             allElevators = elevatorDAO.getAllElevators();
@@ -269,11 +256,11 @@ public class ElevatorForm extends JFrame {
     }
 
     private void filterTable() {
-        String query = searchField.getText().trim().toLowerCase();
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
         List<Elevator> filtered = new ArrayList<>();
         for (Elevator e : allElevators) {
-            boolean matchesModel = e.getModel() != null && e.getModel().toLowerCase().contains(query);
-            boolean matchesSerial = e.getSerialNumber() != null && e.getSerialNumber().toLowerCase().contains(query);
+            boolean matchesModel = e.getModel() != null && e.getModel().toLowerCase(Locale.ROOT).contains(query);
+            boolean matchesSerial = e.getSerialNumber() != null && e.getSerialNumber().toLowerCase(Locale.ROOT).contains(query);
             boolean matchesId = String.valueOf(e.getElevatorId()).contains(query);
             if (query.isEmpty() || matchesModel || matchesSerial || matchesId) {
                 filtered.add(e);
@@ -386,6 +373,12 @@ public class ElevatorForm extends JFrame {
 
                 int buildingId = Integer.parseInt(txtBuildingId.getText().trim());
 
+                if (id <= 0 || capacity <= 0 || speed.compareTo(BigDecimal.ZERO) <= 0 || buildingId <= 0) {
+                    JOptionPane.showMessageDialog(dialog, "IDs, Capacity, and Speed must be positive values.",
+                            "Validation Error", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
                 if (model.isEmpty() || serial.isEmpty()) {
                     JOptionPane.showMessageDialog(dialog, "Model and Serial Number are required.",
                             "Validation Error", JOptionPane.WARNING_MESSAGE);
@@ -403,8 +396,14 @@ public class ElevatorForm extends JFrame {
                 JOptionPane.showMessageDialog(dialog, "Please enter valid numeric values for IDs, capacity, speed, and year.",
                         "Input Error", JOptionPane.WARNING_MESSAGE);
             } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(dialog, "Database error:\n" + ex.getMessage(),
-                        "SQL Error", JOptionPane.ERROR_MESSAGE);
+                String state = ex.getSQLState();
+                String msg = switch (state != null ? state : "") {
+                    case "23505" -> "Elevator ID or Serial Number already exists.";
+                    case "23503" -> "Invalid Building ID or Project ID (record does not exist).";
+                    case "23514", "P0001" -> "Database constraint or client-match rule violated:\n" + ex.getMessage();
+                    default -> "Database error:\n" + ex.getMessage();
+                };
+                JOptionPane.showMessageDialog(dialog, msg, "SQL Error", JOptionPane.ERROR_MESSAGE);
             }
         });
 
@@ -489,8 +488,11 @@ public class ElevatorForm extends JFrame {
                             loadElevators();
                         }
                     } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(ElevatorForm.this, "Cannot delete:\n" + ex.getMessage(),
-                                "Error", JOptionPane.ERROR_MESSAGE);
+                        String msg = "23503".equals(ex.getSQLState())
+                                ? "Cannot delete this elevator because it has recorded maintenance visits."
+                                : "Cannot delete:\n" + ex.getMessage();
+                        JOptionPane.showMessageDialog(ElevatorForm.this, msg,
+                                "Delete Restricted", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -530,6 +532,49 @@ public class ElevatorForm extends JFrame {
         btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setFocusPainted(false);
         return btn;
+    }
+
+    private static class ElevatorShaftIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+
+        ElevatorShaftIcon(int w, int h, Color color) {
+            this.w = w;
+            this.h = h;
+            this.color = color;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+            int boxX = x + 4;
+            int boxY = y + 3;
+            int boxW = w - 8;
+            int boxH = h - 6;
+            g2.drawRoundRect(boxX, boxY, boxW, boxH, 5, 5);
+
+            int midX = x + w / 2;
+            g2.drawLine(midX, boxY + 2, midX, boxY + boxH - 2);
+
+            int leftCenter = boxX + boxW / 4;
+            int rightCenter = boxX + (3 * boxW) / 4;
+            int midY = y + h / 2;
+
+            g2.drawLine(leftCenter, midY - 3, leftCenter - 3, midY + 1);
+            g2.drawLine(leftCenter, midY - 3, leftCenter + 3, midY + 1);
+
+            g2.drawLine(rightCenter, midY + 3, rightCenter - 3, midY - 1);
+            g2.drawLine(rightCenter, midY + 3, rightCenter + 3, midY - 1);
+
+            g2.dispose();
+        }
     }
 
     private static class TrashBinIcon implements Icon {
@@ -573,8 +618,9 @@ public class ElevatorForm extends JFrame {
         private final int w, h;
         private final Color color;
         SearchGlassIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
-        public int getIconWidth() { return w; }
-        public int getIconHeight() { return h; }
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+        @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

@@ -2,15 +2,20 @@ package com.mycompany.elevatormanagmentsystem.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.dao.EmployeeDAO;
+import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.Employee;
+import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
+
 import java.awt.*;
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.DocumentEvent;
@@ -19,6 +24,7 @@ import javax.swing.table.*;
 
 public class EmployeeForm extends JFrame {
 
+    private final Connection connection;
     private final EmployeeDAO employeeDAO = new EmployeeDAO();
     private List<Employee> allEmployees = new ArrayList<>();
     private DefaultTableModel tableModel;
@@ -42,133 +48,66 @@ public class EmployeeForm extends JFrame {
     private static final Color SIDEBAR_BG = new Color(18, 63, 119);
     private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
     private static final Color CONTENT_BG = new Color(240, 245, 252);
-    private static final Color TABLE_HEADER_BG = new Color(230, 239, 250);
-    private static final Color BORDER_BLUE = new Color(210, 224, 242);
+    private static final Color TABLE_HEADER_BG = new Color(226, 236, 249);
+    private static final Color BORDER_BLUE = new Color(206, 221, 240);
     private static final Color DANGER_RED = new Color(220, 53, 69);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public EmployeeForm() {
+        this(getSafeConnection());
+    }
+
+    public EmployeeForm(Connection connection) {
+        this.connection = connection;
+
         setTitle("Elevator Management System");
-        setSize(1150, 700);
-        setMinimumSize(new Dimension(950, 600));
+        setSize(1200, 740);
+        setMinimumSize(new Dimension(1000, 640));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        add(createSidebar(), BorderLayout.WEST);
+        // ربط القائمة الجانبية الموحدة SidebarPanel
+        add(new SidebarPanel(this, "Employees", this.connection), BorderLayout.WEST);
         add(createMainContent(), BorderLayout.CENTER);
 
         loadEmployees();
     }
 
-    private void applyWindowMatch(JFrame target) {
-        target.setSize(getSize());
-        target.setLocation(getLocation());
-        if ((getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH) {
-            target.setExtendedState(JFrame.MAXIMIZED_BOTH);
+    private static Connection getSafeConnection() {
+        try {
+            return DBConnection.getConnection();
+        } catch (SQLException ex) {
+            return null;
         }
-    }
-
-    private JPanel createSidebar() {
-        JPanel sidebar = new JPanel(new BorderLayout());
-        sidebar.setBackground(SIDEBAR_BG);
-        sidebar.setPreferredSize(new Dimension(220, 0));
-
-        JPanel logoPanel = new JPanel();
-        logoPanel.setBackground(SIDEBAR_BG);
-        logoPanel.setBorder(new EmptyBorder(25, 15, 25, 15));
-        logoPanel.setLayout(new BoxLayout(logoPanel, BoxLayout.Y_AXIS));
-
-        JLabel iconLabel = new JLabel("🏢", SwingConstants.CENTER);
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 36));
-        iconLabel.setForeground(Color.WHITE);
-        iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel titleLabel = new JLabel("<html><center>Elevator<br>Management<br>System</center></html>", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        titleLabel.setForeground(Color.WHITE);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        logoPanel.add(iconLabel);
-        logoPanel.add(Box.createVerticalStrut(8));
-        logoPanel.add(titleLabel);
-
-        JPanel menuPanel = new JPanel();
-        menuPanel.setBackground(SIDEBAR_BG);
-        menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
-        menuPanel.setBorder(new EmptyBorder(10, 12, 10, 12));
-
-        String[] items = {"Dashboard", "Employees", "Projects", "Elevators", "Maintenance", "Spare Parts", "Invoices"};
-        for (String item : items) {
-            JButton btn = createSidebarButton(item, item.equals("Employees"));
-            if (item.equals("Elevators")) {
-                btn.addActionListener(e -> {
-                    ElevatorForm next = new ElevatorForm();
-                    applyWindowMatch(next);
-                    next.setVisible(true);
-                    dispose();
-                });
-            }
-            menuPanel.add(btn);
-            menuPanel.add(Box.createVerticalStrut(6));
-        }
-
-        JPanel bottomPanel = new JPanel();
-        bottomPanel.setBackground(SIDEBAR_BG);
-        bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
-        bottomPanel.setBorder(new EmptyBorder(10, 12, 20, 12));
-        bottomPanel.add(createSidebarButton("Settings", false));
-        bottomPanel.add(Box.createVerticalStrut(6));
-        JButton logoutBtn = createSidebarButton("Logout", false);
-        logoutBtn.addActionListener(e -> System.exit(0));
-        bottomPanel.add(logoutBtn);
-
-        sidebar.add(logoPanel, BorderLayout.NORTH);
-        sidebar.add(menuPanel, BorderLayout.CENTER);
-        sidebar.add(bottomPanel, BorderLayout.SOUTH);
-        return sidebar;
-    }
-
-    private JButton createSidebarButton(String text, boolean active) {
-        JButton btn = new JButton("  " + text);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setFont(new Font("Segoe UI", active ? Font.BOLD : Font.PLAIN, 14));
-        btn.setForeground(Color.WHITE);
-        btn.setBackground(active ? PRIMARY_BLUE : SIDEBAR_BG);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btn.putClientProperty("JButton.buttonType", "roundRect");
-        return btn;
     }
 
     private JPanel createMainContent() {
-        JPanel main = new JPanel(new BorderLayout(0, 16));
+        JPanel main = new JPanel(new BorderLayout(0, 14));
         main.setBackground(CONTENT_BG);
-        main.setBorder(new EmptyBorder(20, 22, 20, 22));
+        main.setBorder(new EmptyBorder(16, 22, 18, 22));
 
-        JPanel topBar = new JPanel(new BorderLayout(14, 0));
-        topBar.setOpaque(false);
+        JPanel topSection = new JPanel(new BorderLayout(0, 12));
+        topSection.setOpaque(false);
 
-        JLabel headerTitle = new JLabel("👥  Employees Management");
-        headerTitle.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        headerTitle.setForeground(SIDEBAR_BG);
+        // البانر الأزرق المتدرج العلوي
+        topSection.add(createHeaderBanner(), BorderLayout.NORTH);
 
-        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        rightActions.setOpaque(false);
+        // شريط البحث وزر الإضافة
+        JPanel toolbar = new JPanel(new BorderLayout(14, 0));
+        toolbar.setOpaque(false);
 
         JPanel searchBox = new JPanel(new BorderLayout(8, 0));
         searchBox.setBackground(Color.WHITE);
-        searchBox.setPreferredSize(new Dimension(250, 38));
         searchBox.setBorder(new CompoundBorder(
                 new LineBorder(BORDER_BLUE, 1, true),
-                new EmptyBorder(5, 10, 5, 10)
+                new EmptyBorder(6, 12, 6, 12)
         ));
-        JLabel searchIcon = new JLabel(new SearchGlassIcon(15, 15, PRIMARY_BLUE));
+        JLabel searchIcon = new JLabel(new SearchGlassIcon(16, 16, PRIMARY_BLUE));
         searchField = new JTextField();
-        searchField.putClientProperty("JTextField.placeholderText", "Search by name or SSN...");
+        searchField.putClientProperty("JTextField.placeholderText", "Search by name, SSN, job title, or ID...");
         searchField.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        searchField.setForeground(SIDEBAR_BG);
         searchField.setBorder(BorderFactory.createEmptyBorder());
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filterTable(); }
@@ -183,16 +122,15 @@ public class EmployeeForm extends JFrame {
         addButton.setBackground(PRIMARY_BLUE);
         addButton.setForeground(Color.WHITE);
         addButton.setFocusPainted(false);
-        addButton.setPreferredSize(new Dimension(150, 38));
+        addButton.setPreferredSize(new Dimension(155, 38));
         addButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
         addButton.putClientProperty("JButton.buttonType", "roundRect");
         addButton.addActionListener(e -> prepareAddForm());
 
-        rightActions.add(searchBox);
-        rightActions.add(addButton);
+        toolbar.add(searchBox, BorderLayout.CENTER);
+        toolbar.add(addButton, BorderLayout.EAST);
 
-        topBar.add(headerTitle, BorderLayout.WEST);
-        topBar.add(rightActions, BorderLayout.EAST);
+        topSection.add(toolbar, BorderLayout.SOUTH);
 
         JPanel centerBody = new JPanel(new BorderLayout(16, 0));
         centerBody.setOpaque(false);
@@ -207,9 +145,63 @@ public class EmployeeForm extends JFrame {
         centerBody.add(leftColumn, BorderLayout.CENTER);
         centerBody.add(rightFormCard, BorderLayout.EAST);
 
-        main.add(topBar, BorderLayout.NORTH);
+        main.add(topSection, BorderLayout.NORTH);
         main.add(centerBody, BorderLayout.CENTER);
         return main;
+    }
+
+    // بانر العنوان المتدرج بالأزرق مع أيقونة واضحة مرسومة بالـ Graphics2D
+    private JPanel createHeaderBanner() {
+        JPanel banner = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON
+                );
+                GradientPaint gp = new GradientPaint(
+                        0, 0, TABLE_HEADER_BG,
+                        getWidth(), 0, PRIMARY_BLUE
+                );
+                g2.setPaint(gp);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+            }
+        };
+
+        banner.setOpaque(false);
+        banner.setBorder(new CompoundBorder(
+                new LineBorder(BORDER_BLUE, 1, true),
+                new EmptyBorder(12, 18, 12, 18)
+        ));
+
+        JPanel titleGroup = new JPanel(new BorderLayout(14, 2));
+        titleGroup.setOpaque(false);
+
+        JLabel iconLbl = new JLabel(new HeaderUsersIcon(34, 30, PRIMARY_BLUE));
+
+        JLabel titleLbl = new JLabel("Employees Management");
+        titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        titleLbl.setForeground(SIDEBAR_BG);
+
+        JLabel subLbl = new JLabel("Manage staff profiles, roles, insurance, and supervision hierarchy");
+        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subLbl.setForeground(PRIMARY_BLUE);
+
+        JPanel textStack = new JPanel();
+        textStack.setOpaque(false);
+        textStack.setLayout(new BoxLayout(textStack, BoxLayout.Y_AXIS));
+        textStack.add(titleLbl);
+        textStack.add(subLbl);
+
+        titleGroup.add(iconLbl, BorderLayout.WEST);
+        titleGroup.add(textStack, BorderLayout.CENTER);
+
+        banner.add(titleGroup, BorderLayout.WEST);
+
+        return banner;
     }
 
     private JPanel createTableCard() {
@@ -273,11 +265,11 @@ public class EmployeeForm extends JFrame {
     }
 
     private JPanel createStatsRow() {
-        JPanel container = new JPanel(new BorderLayout(12, 0));
+        JPanel container = new JPanel(new BorderLayout(10, 0));
         container.setOpaque(false);
         container.setPreferredSize(new Dimension(0, 86));
 
-        JPanel cardsGrid = new JPanel(new GridLayout(1, 3, 12, 0));
+        JPanel cardsGrid = new JPanel(new GridLayout(1, 3, 10, 0));
         cardsGrid.setOpaque(false);
 
         lblTotalEmployees = new JLabel("0");
@@ -288,8 +280,8 @@ public class EmployeeForm extends JFrame {
         cardsGrid.add(createStatCard("🛡️", lblWithInsurance, "With Insurance"));
         cardsGrid.add(createStatCard("👷", lblManagers, "Managers"));
 
-        JLabel teamIllustration = new JLabel(new TeamGroupIcon(110, 70, PRIMARY_BLUE), SwingConstants.CENTER);
-        teamIllustration.setPreferredSize(new Dimension(110, 0));
+        JLabel teamIllustration = new JLabel(new TeamGroupIcon(100, 70, PRIMARY_BLUE), SwingConstants.CENTER);
+        teamIllustration.setPreferredSize(new Dimension(100, 0));
 
         container.add(cardsGrid, BorderLayout.CENTER);
         container.add(teamIllustration, BorderLayout.EAST);
@@ -297,15 +289,15 @@ public class EmployeeForm extends JFrame {
     }
 
     private JPanel createStatCard(String icon, JLabel numberLabel, String subtitle) {
-        JPanel card = new JPanel(new BorderLayout(10, 0));
+        JPanel card = new JPanel(new BorderLayout(8, 0));
         card.setBackground(Color.WHITE);
         card.setBorder(new CompoundBorder(
                 new LineBorder(BORDER_BLUE, 1, true),
-                new EmptyBorder(12, 14, 12, 14)
+                new EmptyBorder(12, 10, 12, 8)
         ));
 
         JLabel iconLbl = new JLabel(icon, SwingConstants.CENTER);
-        iconLbl.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 26));
+        iconLbl.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
         iconLbl.setForeground(PRIMARY_BLUE);
 
         JPanel textPanel = new JPanel();
@@ -316,7 +308,7 @@ public class EmployeeForm extends JFrame {
         numberLabel.setForeground(SIDEBAR_BG);
 
         JLabel subLbl = new JLabel(subtitle);
-        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         subLbl.setForeground(new Color(90, 110, 138));
 
         textPanel.add(numberLabel);
@@ -510,7 +502,7 @@ public class EmployeeForm extends JFrame {
     }
 
     private int parseEmpId(String raw) throws NumberFormatException {
-        String cleaned = raw.trim().toUpperCase();
+        String cleaned = raw.trim().toUpperCase(Locale.ROOT);
         if (cleaned.startsWith("E-")) {
             cleaned = cleaned.substring(2).trim();
         }
@@ -532,8 +524,14 @@ public class EmployeeForm extends JFrame {
             BigDecimal salary = new BigDecimal(txtSalary.getText().trim());
             String phone = txtPhone.getText().trim();
 
+            if (id <= 0 || salary.compareTo(BigDecimal.ZERO) <= 0) {
+                JOptionPane.showMessageDialog(this, "Employee ID and Salary must be positive values.",
+                        "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
             if (first.isEmpty() || last.isEmpty() || ssn.isEmpty() || job.isEmpty() || phone.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please fill all required fields.",
+                JOptionPane.showMessageDialog(this, "Please fill all required fields (ID, First Name, Last Name, SSN, Job Title, Salary, Phone).",
                         "Validation Error", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -546,6 +544,12 @@ public class EmployeeForm extends JFrame {
 
             String selectedSup = cmbSupervisor.getSelectedItem() != null ? cmbSupervisor.getSelectedItem().toString() : "None";
             Integer supervisorId = "None".equalsIgnoreCase(selectedSup) ? null : parseEmpId(selectedSup);
+
+            if (supervisorId != null && supervisorId == id) {
+                JOptionPane.showMessageDialog(this, "An employee cannot be their own supervisor.",
+                        "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
 
             Employee emp = new Employee();
             emp.setEmployeeId(id);
@@ -577,8 +581,14 @@ public class EmployeeForm extends JFrame {
             JOptionPane.showMessageDialog(this, "Hire Date must be in format dd/MM/yyyy (e.g., 01/03/2020).",
                     "Date Error", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Database error:\n" + ex.getMessage(),
-                    "SQL Error", JOptionPane.ERROR_MESSAGE);
+            String state = ex.getSQLState();
+            String msg = switch (state != null ? state : "") {
+                case "23505" -> "Employee ID, SSN, or Insurance Policy No. already exists.";
+                case "23503" -> "Selected Supervisor ID does not exist.";
+                case "23514" -> "Database constraint violated (check salary or self-supervision rules).";
+                default -> "Database error:\n" + ex.getMessage();
+            };
+            JOptionPane.showMessageDialog(this, msg, "SQL Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -602,7 +612,7 @@ public class EmployeeForm extends JFrame {
             if (e.getInsuranceCompany() != null && !e.getInsuranceCompany().trim().isEmpty()) {
                 insured++;
             }
-            if (e.getJobTitle() != null && e.getJobTitle().toLowerCase().contains("manager")) {
+            if (e.getJobTitle() != null && e.getJobTitle().toLowerCase(Locale.ROOT).contains("manager")) {
                 managers++;
             }
         }
@@ -618,14 +628,14 @@ public class EmployeeForm extends JFrame {
     }
 
     private void filterTable() {
-        String query = searchField.getText().trim().toLowerCase();
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
         List<Employee> filtered = new ArrayList<>();
         for (Employee e : allEmployees) {
-            String fullName = formatFullName(e).toLowerCase();
-            String ssn = e.getSsn() != null ? e.getSsn().toLowerCase() : "";
-            String job = e.getJobTitle() != null ? e.getJobTitle().toLowerCase() : "";
+            String fullName = formatFullName(e).toLowerCase(Locale.ROOT);
+            String ssn = e.getSsn() != null ? e.getSsn().toLowerCase(Locale.ROOT) : "";
+            String job = e.getJobTitle() != null ? e.getJobTitle().toLowerCase(Locale.ROOT) : "";
             String id = String.valueOf(e.getEmployeeId());
-            String code = formatEmpCode(e.getEmployeeId()).toLowerCase();
+            String code = formatEmpCode(e.getEmployeeId()).toLowerCase(Locale.ROOT);
             if (query.isEmpty() || fullName.contains(query) || ssn.contains(query)
                     || job.contains(query) || id.contains(query) || code.contains(query)) {
                 filtered.add(e);
@@ -707,8 +717,11 @@ public class EmployeeForm extends JFrame {
                             loadEmployees();
                         }
                     } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(EmployeeForm.this, "Cannot delete:\n" + ex.getMessage(),
-                                "Error", JOptionPane.ERROR_MESSAGE);
+                        String msg = "23503".equals(ex.getSQLState())
+                                ? "Cannot delete this employee because they supervise other employees or are linked to projects/visits."
+                                : "Cannot delete:\n" + ex.getMessage();
+                        JOptionPane.showMessageDialog(EmployeeForm.this, msg,
+                                "Delete Restricted", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -750,11 +763,14 @@ public class EmployeeForm extends JFrame {
         return btn;
     }
 
-    private static class SearchGlassIcon implements Icon {
+    // ================= ICON CLASSES =================
+
+    // أيقونة الموظفين المرسومة للبانر العلوي بدلاً من المربع الفارغ
+    private static class HeaderUsersIcon implements Icon {
         private final int w, h;
         private final Color color;
 
-        SearchGlassIcon(int w, int h, Color color) {
+        HeaderUsersIcon(int w, int h, Color color) {
             this.w = w;
             this.h = h;
             this.color = color;
@@ -763,6 +779,25 @@ public class EmployeeForm extends JFrame {
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
 
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.fillOval(x + 4, y + 3, 10, 10);
+            g2.fillArc(x + 1, y + 14, 16, 13, 0, 180);
+            g2.fillOval(x + 18, y + 6, 9, 9);
+            g2.fillArc(x + 16, y + 16, 14, 11, 0, 180);
+            g2.dispose();
+        }
+    }
+
+    private static class SearchGlassIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+        SearchGlassIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -778,16 +813,9 @@ public class EmployeeForm extends JFrame {
     private static class SaveDiskIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        SaveDiskIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        SaveDiskIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -803,16 +831,9 @@ public class EmployeeForm extends JFrame {
     private static class CancelCrossIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        CancelCrossIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        CancelCrossIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -828,16 +849,9 @@ public class EmployeeForm extends JFrame {
     private static class AddUserIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        AddUserIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        AddUserIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -855,16 +869,9 @@ public class EmployeeForm extends JFrame {
     private static class EditPencilIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        EditPencilIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        EditPencilIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -882,16 +889,9 @@ public class EmployeeForm extends JFrame {
     private static class TrashBinIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        TrashBinIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        TrashBinIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -908,16 +908,9 @@ public class EmployeeForm extends JFrame {
     private static class TeamGroupIcon implements Icon {
         private final int w, h;
         private final Color color;
-
-        TeamGroupIcon(int w, int h, Color color) {
-            this.w = w;
-            this.h = h;
-            this.color = color;
-        }
-
+        TeamGroupIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
-
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();

@@ -10,7 +10,7 @@ import java.util.List;
 
 public class ClientDAO {
 
-    // Get all clients from the database.
+   
     public List<Client> getAllClients() throws SQLException {
 
         List<Client> list = new ArrayList<>();
@@ -43,7 +43,7 @@ public class ClientDAO {
         return list;
     }
 
-    // Add a new client.
+   
     public boolean addClient(Client c) throws SQLException {
 
         validateClient(c);
@@ -73,7 +73,7 @@ public class ClientDAO {
         }
     }
 
-    // Update an existing client.
+ 
     public boolean updateClient(Client c) throws SQLException {
 
         validateClient(c);
@@ -103,7 +103,7 @@ public class ClientDAO {
         }
     }
 
-    // Delete a client using Client ID.
+    
     public boolean deleteClient(int clientId) throws SQLException {
 
         if (clientId <= 0) {
@@ -123,7 +123,6 @@ public class ClientDAO {
         }
     }
 
-    // Validate client data before inserting or updating.
     private void validateClient(Client c) {
 
         if (c == null) {
@@ -203,12 +202,12 @@ public class ClientDAO {
         }
     }
 
-    // Check whether a string is null, empty, or contains spaces only.
+   
     private boolean isEmpty(String value) {
         return value == null || value.trim().isEmpty();
     }
 
-    // Store optional text fields as SQL NULL when they are empty.
+    
     private void setNullableString(
             PreparedStatement ps,
             int parameterIndex,
