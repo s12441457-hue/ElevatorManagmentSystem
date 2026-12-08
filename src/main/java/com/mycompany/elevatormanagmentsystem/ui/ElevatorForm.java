@@ -23,10 +23,12 @@ public class ElevatorForm extends JFrame {
     private JTextField searchField;
     private JLabel countLabel;
 
-    private static final Color SIDEBAR_BG = new Color(28, 78, 128);
-    private static final Color SIDEBAR_ACTIVE = new Color(46, 107, 166);
-    private static final Color CONTENT_BG = new Color(243, 246, 250);
-    private static final Color PRIMARY_BLUE = new Color(33, 97, 156);
+    private static final Color SIDEBAR_BG = new Color(18, 63, 119);
+    private static final Color SIDEBAR_ACTIVE = new Color(36, 99, 175);
+    private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
+    private static final Color CONTENT_BG = new Color(240, 245, 252);
+    private static final Color TABLE_HEADER_BG = new Color(226, 236, 249);
+    private static final Color BORDER_BLUE = new Color(206, 221, 240);
     private static final Color DANGER_RED = new Color(220, 53, 69);
 
     public ElevatorForm() {
@@ -41,6 +43,14 @@ public class ElevatorForm extends JFrame {
         add(createMainContent(), BorderLayout.CENTER);
 
         loadElevators();
+    }
+
+    private void applyWindowMatch(JFrame target) {
+        target.setSize(getSize());
+        target.setLocation(getLocation());
+        if ((getExtendedState() & JFrame.MAXIMIZED_BOTH) == JFrame.MAXIMIZED_BOTH) {
+            target.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        }
     }
 
     private JPanel createSidebar() {
@@ -75,6 +85,14 @@ public class ElevatorForm extends JFrame {
         String[] items = {"Dashboard", "Employees", "Projects", "Elevators", "Maintenance", "Spare Parts", "Invoices"};
         for (String item : items) {
             JButton btn = createSidebarButton(item, item.equals("Elevators"));
+            if (item.equals("Employees")) {
+                btn.addActionListener(e -> {
+                    EmployeeForm next = new EmployeeForm();
+                    applyWindowMatch(next);
+                    next.setVisible(true);
+                    dispose();
+                });
+            }
             menuPanel.add(btn);
             menuPanel.add(Box.createVerticalStrut(6));
         }
@@ -119,7 +137,7 @@ public class ElevatorForm extends JFrame {
 
         JLabel headerTitle = new JLabel("🏢  Elevator Management");
         headerTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
-        headerTitle.setForeground(new Color(28, 45, 65));
+        headerTitle.setForeground(SIDEBAR_BG);
 
         JPanel toolbar = new JPanel(new BorderLayout(16, 0));
         toolbar.setOpaque(false);
@@ -127,22 +145,20 @@ public class ElevatorForm extends JFrame {
         JPanel searchBox = new JPanel(new BorderLayout(8, 0));
         searchBox.setBackground(Color.WHITE);
         searchBox.setBorder(new CompoundBorder(
-                new LineBorder(new Color(214, 224, 235), 1, true),
+                new LineBorder(BORDER_BLUE, 1, true),
                 new EmptyBorder(6, 12, 6, 12)
         ));
 
-        JLabel searchIcon = new JLabel(new SearchGlassIcon(16, 16, new Color(130, 145, 165)));
+        JLabel searchIcon = new JLabel(new SearchGlassIcon(16, 16, PRIMARY_BLUE));
         searchField = new JTextField();
         searchField.putClientProperty("JTextField.placeholderText", "Search by Model, Serial Number...");
         searchField.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        searchField.setForeground(SIDEBAR_BG);
         searchField.setBorder(BorderFactory.createEmptyBorder());
         searchField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { filterTable(); }
-            @Override
-            public void removeUpdate(DocumentEvent e) { filterTable(); }
-            @Override
-            public void changedUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void insertUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterTable(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterTable(); }
         });
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
@@ -165,7 +181,7 @@ public class ElevatorForm extends JFrame {
 
         JPanel tableCard = new JPanel(new BorderLayout());
         tableCard.setBackground(Color.WHITE);
-        tableCard.setBorder(new LineBorder(new Color(225, 232, 240), 1, true));
+        tableCard.setBorder(new LineBorder(BORDER_BLUE, 1, true));
 
         String[] columns = {"Elevator ID", "Model", "Type", "Capacity (KG)", "Building ID", "Status", "Actions"};
         tableModel = new DefaultTableModel(columns, 0) {
@@ -179,18 +195,26 @@ public class ElevatorForm extends JFrame {
         table.setRowHeight(46);
         table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         table.setShowVerticalLines(false);
-        table.setGridColor(new Color(238, 242, 246));
-        table.setSelectionBackground(new Color(235, 244, 255));
-        table.setSelectionForeground(Color.BLACK);
+        table.setGridColor(CONTENT_BG);
+        table.setSelectionBackground(TABLE_HEADER_BG);
+        table.setSelectionForeground(SIDEBAR_BG);
 
         JTableHeader header = table.getTableHeader();
         header.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        header.setBackground(new Color(248, 250, 252));
-        header.setForeground(new Color(71, 85, 105));
+        header.setBackground(TABLE_HEADER_BG);
+        header.setForeground(SIDEBAR_BG);
         header.setPreferredSize(new Dimension(0, 42));
         ((DefaultTableCellRenderer) header.getDefaultRenderer()).setHorizontalAlignment(SwingConstants.CENTER);
 
-        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
+        DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                c.setForeground(SIDEBAR_BG);
+                return c;
+            }
+        };
         centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
         for (int i = 0; i < 5; i++) {
             table.getColumnModel().getColumn(i).setCellRenderer(centerRenderer);
@@ -217,12 +241,12 @@ public class ElevatorForm extends JFrame {
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBackground(Color.WHITE);
         footer.setBorder(new CompoundBorder(
-                new MatteBorder(1, 0, 0, 0, new Color(238, 242, 246)),
+                new MatteBorder(1, 0, 0, 0, BORDER_BLUE),
                 new EmptyBorder(12, 16, 12, 16)
         ));
         countLabel = new JLabel("Showing 0 entries");
         countLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        countLabel.setForeground(new Color(100, 116, 139));
+        countLabel.setForeground(PRIMARY_BLUE);
         footer.add(countLabel, BorderLayout.WEST);
 
         tableCard.add(scrollPane, BorderLayout.CENTER);
@@ -284,6 +308,7 @@ public class ElevatorForm extends JFrame {
         dialog.setLocationRelativeTo(this);
 
         JPanel formPanel = new JPanel(new GridLayout(10, 2, 10, 10));
+        formPanel.setBackground(CONTENT_BG);
         formPanel.setBorder(new EmptyBorder(18, 20, 12, 20));
 
         JTextField txtId = new JTextField();
@@ -335,7 +360,11 @@ public class ElevatorForm extends JFrame {
         JButton btnSave = new JButton("Save");
         btnSave.setBackground(PRIMARY_BLUE);
         btnSave.setForeground(Color.WHITE);
+        btnSave.setFocusPainted(false);
         JButton btnCancel = new JButton("Cancel");
+        btnCancel.setBackground(TABLE_HEADER_BG);
+        btnCancel.setForeground(SIDEBAR_BG);
+        btnCancel.setFocusPainted(false);
         btnCancel.addActionListener(e -> dialog.dispose());
 
         btnSave.addActionListener(e -> {
@@ -380,6 +409,7 @@ public class ElevatorForm extends JFrame {
         });
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        btnPanel.setBackground(CONTENT_BG);
         btnPanel.add(btnCancel);
         btnPanel.add(btnSave);
 
@@ -414,7 +444,7 @@ public class ElevatorForm extends JFrame {
             setLayout(new FlowLayout(FlowLayout.CENTER, 6, 8));
             setOpaque(true);
             add(createMiniBtn("✎", PRIMARY_BLUE));
-            add(createMiniBtn("🗑", DANGER_RED));
+            add(createMiniIconBtn(new TrashBinIcon(14, 14, Color.WHITE, DANGER_RED), DANGER_RED));
         }
 
         @Override
@@ -432,7 +462,7 @@ public class ElevatorForm extends JFrame {
         ActionCellEditor() {
             panel.setBackground(Color.WHITE);
             JButton editBtn = createMiniBtn("✎", PRIMARY_BLUE);
-            JButton delBtn = createMiniBtn("🗑", DANGER_RED);
+            JButton delBtn = createMiniIconBtn(new TrashBinIcon(14, 14, Color.WHITE, DANGER_RED), DANGER_RED);
 
             editBtn.addActionListener(e -> {
                 fireEditingStopped();
@@ -491,6 +521,52 @@ public class ElevatorForm extends JFrame {
         btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setFocusPainted(false);
         return btn;
+    }
+
+    private JButton createMiniIconBtn(Icon icon, Color bg) {
+        JButton btn = new JButton(icon);
+        btn.setBackground(bg);
+        btn.setPreferredSize(new Dimension(32, 28));
+        btn.setMargin(new Insets(0, 0, 0, 0));
+        btn.setFocusPainted(false);
+        return btn;
+    }
+
+    private static class TrashBinIcon implements Icon {
+        private final int w, h;
+        private final Color fgColor;
+        private final Color cutoutColor;
+
+        TrashBinIcon(int w, int h, Color fgColor, Color cutoutColor) {
+            this.w = w;
+            this.h = h;
+            this.fgColor = fgColor;
+            this.cutoutColor = cutoutColor;
+        }
+
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            g2.setColor(fgColor);
+            g2.fillRoundRect(x + 4, y + 1, w - 8, 2, 1, 1);
+            g2.fillRoundRect(x + 1, y + 3, w - 2, 2, 1, 1);
+
+            int bodyX = x + 3;
+            int bodyY = y + 6;
+            int bodyW = w - 6;
+            int bodyH = h - 7;
+            g2.fillRoundRect(bodyX, bodyY, bodyW, bodyH, 2, 2);
+
+            g2.setColor(cutoutColor);
+            g2.fillRect(bodyX + 2, bodyY + 2, Math.max(2, bodyW - 4), Math.max(2, bodyH - 4));
+
+            g2.dispose();
+        }
     }
 
     private static class SearchGlassIcon implements Icon {

@@ -1,0 +1,163 @@
+
+package com.mycompany.elevatormanagmentsystem.dao;
+
+import com.mycompany.elevatormanagmentsystem.db.DBConnection;
+import com.mycompany.elevatormanagmentsystem.model.Employee;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.List;
+
+public class EmployeeDAO {
+
+    public boolean addEmployee(Employee employee) throws SQLException {
+
+        String sql = "INSERT INTO employees "
+                + "(employeeid, firstname, middlename, lastname, city, street, "
+                + "ssn, jobtitle, salary, phone, email, hiredate, "
+                + "insurancepolicyno, insurancecompany, supervisorid) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, employee.getEmployeeId());
+            ps.setString(2, employee.getFirstName());
+            ps.setString(3, employee.getMiddleName());
+            ps.setString(4, employee.getLastName());
+            ps.setString(5, employee.getCity());
+            ps.setString(6, employee.getStreet());
+            ps.setString(7, employee.getSsn());
+            ps.setString(8, employee.getJobTitle());
+            ps.setBigDecimal(9, employee.getSalary());
+            ps.setString(10, employee.getPhone());
+            ps.setString(11, employee.getEmail());
+            ps.setObject(12, employee.getHireDate());
+            ps.setString(13, employee.getInsurancePolicyNo());
+            ps.setString(14, employee.getInsuranceCompany());
+
+            if (employee.getSupervisorId() == null) {  ps.setNull(15, Types.INTEGER);
+            } else {
+                ps.setInt(15, employee.getSupervisorId());
+            }
+            return ps.executeUpdate() > 0;
+        }
+    }
+    public boolean updateEmployee(Employee employee) throws SQLException {
+
+        String sql = "UPDATE employees SET "
+                + "firstname = ?, middlename = ?, lastname = ?, "
+                + "city = ?, street = ?, ssn = ?, jobtitle = ?, "
+                + "salary = ?, phone = ?, email = ?, hiredate = ?, "
+                + "insurancepolicyno = ?, insurancecompany = ?, "
+                + "supervisorid = ? "
+                + "WHERE employeeid = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, employee.getFirstName());
+            ps.setString(2, employee.getMiddleName());
+            ps.setString(3, employee.getLastName());
+            ps.setString(4, employee.getCity());
+            ps.setString(5, employee.getStreet());
+            ps.setString(6, employee.getSsn());
+            ps.setString(7, employee.getJobTitle());
+            ps.setBigDecimal(8, employee.getSalary());
+            ps.setString(9, employee.getPhone());
+            ps.setString(10, employee.getEmail());
+            ps.setObject(11, employee.getHireDate());
+            ps.setString(12, employee.getInsurancePolicyNo());
+            ps.setString(13, employee.getInsuranceCompany());
+
+            if (employee.getSupervisorId() == null) { ps.setNull(14, Types.INTEGER);
+            } else {
+                ps.setInt(14, employee.getSupervisorId());
+            }
+            ps.setInt(15, employee.getEmployeeId());
+            return ps.executeUpdate() > 0;
+        }
+    }
+    public boolean deleteEmployee(int employeeId) throws SQLException {
+
+        String sql = "DELETE FROM employees WHERE employeeid = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, employeeId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public Employee getEmployeeById(int employeeId) throws SQLException {
+
+        String sql = "SELECT * FROM employees WHERE employeeid = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, employeeId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                if (rs.next()) {
+                    return mapResultSetToEmployee(rs);
+                }
+            }
+        }
+        return null;
+    }
+    public List<Employee> getAllEmployees() throws SQLException {
+
+        List<Employee> employees = new ArrayList<>();
+
+        String sql = "SELECT * FROM employees ORDER BY employeeid";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                employees.add(mapResultSetToEmployee(rs));
+            }
+        }
+        return employees;
+    }
+
+    private Employee mapResultSetToEmployee(ResultSet rs)
+            throws SQLException {
+        Employee employee = new Employee();
+
+        employee.setEmployeeId(rs.getInt("employeeid"));
+        employee.setFirstName(rs.getString("firstname"));
+        employee.setMiddleName(rs.getString("middlename"));
+        employee.setLastName(rs.getString("lastname"));
+        employee.setCity(rs.getString("city"));
+        employee.setStreet(rs.getString("street"));
+        employee.setSsn(rs.getString("ssn"));
+        employee.setJobTitle(rs.getString("jobtitle"));
+        employee.setSalary(rs.getBigDecimal("salary"));
+        employee.setPhone(rs.getString("phone"));
+        employee.setEmail(rs.getString("email"));
+
+        java.sql.Date hireDate = rs.getDate("hiredate");
+
+        if (hireDate != null) {
+            employee.setHireDate(hireDate.toLocalDate());
+        }
+        employee.setInsurancePolicyNo(
+                rs.getString("insurancepolicyno"));
+
+        employee.setInsuranceCompany(
+                rs.getString("insurancecompany"));
+
+        int supervisorId = rs.getInt("supervisorid");
+
+        if (rs.wasNull()) {   employee.setSupervisorId(null);
+        } else { employee.setSupervisorId(supervisorId); }
+        return employee;
+    }
+}
