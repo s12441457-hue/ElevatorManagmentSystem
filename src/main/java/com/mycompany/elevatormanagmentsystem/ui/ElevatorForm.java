@@ -532,7 +532,6 @@ public class ElevatorForm extends JFrame {
         return btn;
     }
 
-    // <<< التعديل هنا: رسمة داخلية مطابقة للصورة (غطاء بارز + جسم أبيض + نافذة داخلية حمراء) >>>
     private static class TrashBinIcon implements Icon {
         private final int w, h;
         private final Color fgColor;
@@ -554,19 +553,17 @@ public class ElevatorForm extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
             g2.setColor(fgColor);
-            // مقبض علوي صغير
+            
             g2.fillRoundRect(x + 4, y + 1, w - 8, 2, 1, 1);
-            // الغطاء العلوي البارز أفقياً
+       
             g2.fillRoundRect(x + 1, y + 3, w - 2, 2, 1, 1);
 
-            // جسم السلة الأبيض
             int bodyX = x + 3;
             int bodyY = y + 6;
             int bodyW = w - 6;
             int bodyH = h - 7;
             g2.fillRoundRect(bodyX, bodyY, bodyW, bodyH, 2, 2);
 
-            // المستطيل الداخلي بلون الخلفية الحمراء كما في الصورة
             g2.setColor(cutoutColor);
             g2.fillRect(bodyX + 2, bodyY + 2, Math.max(2, bodyW - 4), Math.max(2, bodyH - 4));
 
