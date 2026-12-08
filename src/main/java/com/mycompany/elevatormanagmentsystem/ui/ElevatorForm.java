@@ -204,7 +204,6 @@ public class ElevatorForm extends JFrame {
         header.setBackground(TABLE_HEADER_BG);
         header.setForeground(SIDEBAR_BG);
         header.setPreferredSize(new Dimension(0, 42));
-
         ((DefaultTableCellRenderer) header.getDefaultRenderer()).setHorizontalAlignment(SwingConstants.CENTER);
 
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer() {
@@ -265,6 +264,7 @@ public class ElevatorForm extends JFrame {
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Error loading elevators:\n" + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
+            filterTable();
         }
     }
 
@@ -553,9 +553,7 @@ public class ElevatorForm extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
             g2.setColor(fgColor);
-            
             g2.fillRoundRect(x + 4, y + 1, w - 8, 2, 1, 1);
-       
             g2.fillRoundRect(x + 1, y + 3, w - 2, 2, 1, 1);
 
             int bodyX = x + 3;
