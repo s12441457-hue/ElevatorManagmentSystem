@@ -8,111 +8,100 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
+import java.sql.Date;
+
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MaintenanceVisitDAO {
 
-    public boolean addMaintenanceVisit(MaintenanceVisit visit) throws SQLException {
+    private static final String INSERT_SQL =
+            "INSERT INTO Maintenance_and_Visits "
+            + "(MaintenanceID, StartDate, EndDate, Cost, MaintenanceType, "
+            + "VisitDate, TechnicalReport, ElevatorID, AssignedTechnicianID) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-        String sql = "INSERT INTO Maintenance_and_Visits "
-                + "(MaintenanceID, StartDate, EndDate, Cost, MaintenanceType, "
-                + "VisitDate, TechnicalReport, ElevatorID, AssignedTechnicianID) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String UPDATE_SQL =
+            "UPDATE Maintenance_and_Visits SET "
+            + "StartDate = ?, "
+            + "EndDate = ?, "
+            + "Cost = ?, "
+            + "MaintenanceType = ?, "
+            + "VisitDate = ?, "
+            + "TechnicalReport = ?, "
+            + "ElevatorID = ?, "
+            + "AssignedTechnicianID = ? "
+            + "WHERE MaintenanceID = ?";
+
+    private static final String DELETE_SQL =
+            "DELETE FROM Maintenance_and_Visits "
+            + "WHERE MaintenanceID = ?";
+
+    private static final String SELECT_BY_ID_SQL =
+            "SELECT MaintenanceID, StartDate, EndDate, Cost, "
+            + "MaintenanceType, VisitDate, TechnicalReport, "
+            + "ElevatorID, AssignedTechnicianID "
+            + "FROM Maintenance_and_Visits "
+            + "WHERE MaintenanceID = ?";
+
+    private static final String SELECT_ALL_SQL =
+            "SELECT MaintenanceID, StartDate, EndDate, Cost, "
+            + "MaintenanceType, VisitDate, TechnicalReport, "
+            + "ElevatorID, AssignedTechnicianID "
+            + "FROM Maintenance_and_Visits "
+            + "ORDER BY MaintenanceID";
+
+
+    public boolean addMaintenanceVisit(MaintenanceVisit visit)
+            throws SQLException {
+
+        validateVisit(visit);
 
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+             PreparedStatement pst = con.prepareStatement(INSERT_SQL)) {
 
             pst.setInt(1, visit.getMaintenanceId());
 
-            if (visit.getStartDate() == null) {
-                pst.setNull(2, java.sql.Types.DATE);
-            } else {
-                pst.setDate(2, java.sql.Date.valueOf(visit.getStartDate()));
-            }
-
-            if (visit.getEndDate() == null) {
-                pst.setNull(3, java.sql.Types.DATE);
-            } else {
-                pst.setDate(3, java.sql.Date.valueOf(visit.getEndDate()));
-            }
-
-            pst.setBigDecimal(4, visit.getCost());
-            pst.setString(5, visit.getMaintenanceType());
-
-            pst.setDate(6, java.sql.Date.valueOf(visit.getVisitDate()));
-
-            pst.setString(7, visit.getTechnicalReport());
-            pst.setInt(8, visit.getElevatorId());
-            pst.setInt(9, visit.getAssignedTechnicianId());
+            bindVisitFields(pst, visit, 2);
 
             return pst.executeUpdate() > 0;
         }
     }
 
-    public boolean updateMaintenanceVisit(MaintenanceVisit visit) throws SQLException {
+    public boolean updateMaintenanceVisit(MaintenanceVisit visit)
+            throws SQLException {
 
-        String sql = "UPDATE Maintenance_and_Visits SET "
-                + "StartDate = ?, "
-                + "EndDate = ?, "
-                + "Cost = ?, "
-                + "MaintenanceType = ?, "
-                + "VisitDate = ?, "
-                + "TechnicalReport = ?, "
-                + "ElevatorID = ?, "
-                + "AssignedTechnicianID = ? "
-                + "WHERE MaintenanceID = ?";
+        validateVisit(visit);
 
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+             PreparedStatement pst = con.prepareStatement(UPDATE_SQL)) {
 
-            if (visit.getStartDate() == null) {
-                pst.setNull(1, java.sql.Types.DATE);
-            } else {
-                pst.setDate(1, java.sql.Date.valueOf(visit.getStartDate()));
-            }
+            int nextIndex = bindVisitFields(pst, visit, 1);
 
-            if (visit.getEndDate() == null) {
-                pst.setNull(2, java.sql.Types.DATE);
-            } else {
-                pst.setDate(2, java.sql.Date.valueOf(visit.getEndDate()));
-            }
-
-            pst.setBigDecimal(3, visit.getCost());
-            pst.setString(4, visit.getMaintenanceType());
-
-            pst.setDate(5, java.sql.Date.valueOf(visit.getVisitDate()));
-
-            pst.setString(6, visit.getTechnicalReport());
-            pst.setInt(7, visit.getElevatorId());
-            pst.setInt(8, visit.getAssignedTechnicianId());
-
-            pst.setInt(9, visit.getMaintenanceId());
+            pst.setInt(nextIndex, visit.getMaintenanceId());
 
             return pst.executeUpdate() > 0;
         }
     }
 
-    public boolean deleteMaintenanceVisit(int maintenanceId) throws SQLException {
-
-        String sql = "DELETE FROM Maintenance_and_Visits "
-                + "WHERE MaintenanceID = ?";
+    public boolean deleteMaintenanceVisit(int maintenanceId)
+            throws SQLException {
 
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+             PreparedStatement pst = con.prepareStatement(DELETE_SQL)) {
 
             pst.setInt(1, maintenanceId);
 
             return pst.executeUpdate() > 0;
         }
     }
-    public MaintenanceVisit getMaintenanceVisitById(int maintenanceId) throws SQLException {
-
-        String sql = "SELECT * FROM Maintenance_and_Visits "
-                + "WHERE MaintenanceID = ?";
+    public MaintenanceVisit getMaintenanceVisitById(int maintenanceId)
+            throws SQLException {
 
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+             PreparedStatement pst = con.prepareStatement(SELECT_BY_ID_SQL)) {
 
             pst.setInt(1, maintenanceId);
 
@@ -127,16 +116,13 @@ public class MaintenanceVisitDAO {
         return null;
     }
 
-    // Get all maintenance visits
-    public List<MaintenanceVisit> getAllMaintenanceVisits() throws SQLException {
+    public List<MaintenanceVisit> getAllMaintenanceVisits()
+            throws SQLException {
 
         List<MaintenanceVisit> visits = new ArrayList<>();
 
-        String sql = "SELECT * FROM Maintenance_and_Visits "
-                + "ORDER BY MaintenanceID";
-
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement pst = con.prepareStatement(sql);
+             PreparedStatement pst = con.prepareStatement(SELECT_ALL_SQL);
              ResultSet rs = pst.executeQuery()) {
 
             while (rs.next()) {
@@ -146,44 +132,89 @@ public class MaintenanceVisitDAO {
 
         return visits;
     }
+    private int bindVisitFields(
+            PreparedStatement pst,
+            MaintenanceVisit visit,
+            int startIndex) throws SQLException {
+
+        int index = startIndex;
+
+        setNullableDate(pst, index++, visit.getStartDate());
+
+        setNullableDate(pst, index++, visit.getEndDate());
+
+        pst.setBigDecimal(index++, visit.getCost());
+
+        pst.setString(index++, visit.getMaintenanceType());
+
+        setNullableDate(pst, index++, visit.getVisitDate());
+
+        pst.setString(index++, visit.getTechnicalReport());
+
+        pst.setInt(index++, visit.getElevatorId());
+
+        pst.setInt(index++, visit.getAssignedTechnicianId());
+
+        return index;
+    }
+
+    private void setNullableDate(
+            PreparedStatement pst,
+            int parameterIndex,
+            LocalDate date) throws SQLException {
+
+        if (date == null) {
+            pst.setNull(parameterIndex, Types.DATE);
+        } else {
+            pst.setDate(parameterIndex, Date.valueOf(date));
+        }
+    }
+
+    private LocalDate toLocalDate(Date sqlDate) {
+
+        if (sqlDate == null) {
+            return null;
+        }
+
+        return sqlDate.toLocalDate();
+    }
+
     private MaintenanceVisit mapResultSetToMaintenanceVisit(ResultSet rs)
             throws SQLException {
 
         MaintenanceVisit visit = new MaintenanceVisit();
 
-        visit.setMaintenanceId(rs.getInt("MaintenanceID"));
+        visit.setMaintenanceId(
+                rs.getInt("MaintenanceID")
+        );
 
-        java.sql.Date startDate = rs.getDate("StartDate");
+        visit.setStartDate(
+                toLocalDate(rs.getDate("StartDate"))
+        );
 
-        if (startDate != null) {
-            visit.setStartDate(startDate.toLocalDate());
-        } else {
-            visit.setStartDate(null);
-        }
+        visit.setEndDate(
+                toLocalDate(rs.getDate("EndDate"))
+        );
 
-        java.sql.Date endDate = rs.getDate("EndDate");
+        visit.setCost(
+                rs.getBigDecimal("Cost")
+        );
 
-        if (endDate != null) {
-            visit.setEndDate(endDate.toLocalDate());
-        } else {
-            visit.setEndDate(null);
-        }
+        visit.setMaintenanceType(
+                rs.getString("MaintenanceType")
+        );
 
-        visit.setCost(rs.getBigDecimal("Cost"));
+        visit.setVisitDate(
+                toLocalDate(rs.getDate("VisitDate"))
+        );
 
-        visit.setMaintenanceType(rs.getString("MaintenanceType"));
+        visit.setTechnicalReport(
+                rs.getString("TechnicalReport")
+        );
 
-        java.sql.Date visitDate = rs.getDate("VisitDate");
-
-        if (visitDate != null) {
-            visit.setVisitDate(visitDate.toLocalDate());
-        } else {
-            visit.setVisitDate(null);
-        }
-
-        visit.setTechnicalReport(rs.getString("TechnicalReport"));
-
-        visit.setElevatorId(rs.getInt("ElevatorID"));
+        visit.setElevatorId(
+                rs.getInt("ElevatorID")
+        );
 
         visit.setAssignedTechnicianId(
                 rs.getInt("AssignedTechnicianID")
@@ -191,4 +222,48 @@ public class MaintenanceVisitDAO {
 
         return visit;
     }
+
+
+    private void validateVisit(MaintenanceVisit visit) {
+
+        if (visit == null) {
+            throw new IllegalArgumentException(
+                    "Maintenance visit cannot be null."
+            );
+        }
+
+        if (visit.getCost() == null) {
+            throw new IllegalArgumentException(
+                    "Cost is required."
+            );
+        }
+
+        if (visit.getCost().compareTo(java.math.BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    "Cost cannot be negative."
+            );
+        }
+
+        if (visit.getMaintenanceType() == null) {
+            throw new IllegalArgumentException(
+                    "Maintenance type is required."
+            );
+        }
+
+        if (visit.getVisitDate() == null) {
+            throw new IllegalArgumentException(
+                    "Visit date is required."
+            );
+        }
+
+        if (visit.getStartDate() != null
+                && visit.getEndDate() != null
+                && visit.getEndDate().isBefore(visit.getStartDate())) {
+
+            throw new IllegalArgumentException(
+                    "End date cannot be before start date."
+            );
+        }
+    }
+
 }
