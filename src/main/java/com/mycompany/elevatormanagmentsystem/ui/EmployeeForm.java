@@ -67,7 +67,6 @@ public class EmployeeForm extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        // ربط القائمة الجانبية الموحدة SidebarPanel
         add(new SidebarPanel(this, "Employees", this.connection), BorderLayout.WEST);
         add(createMainContent(), BorderLayout.CENTER);
 
@@ -90,10 +89,8 @@ public class EmployeeForm extends JFrame {
         JPanel topSection = new JPanel(new BorderLayout(0, 12));
         topSection.setOpaque(false);
 
-        // البانر الأزرق المتدرج العلوي
         topSection.add(createHeaderBanner(), BorderLayout.NORTH);
 
-        // شريط البحث وزر الإضافة
         JPanel toolbar = new JPanel(new BorderLayout(14, 0));
         toolbar.setOpaque(false);
 
@@ -150,7 +147,6 @@ public class EmployeeForm extends JFrame {
         return main;
     }
 
-    // بانر العنوان المتدرج بالأزرق مع أيقونة واضحة مرسومة بالـ Graphics2D
     private JPanel createHeaderBanner() {
         JPanel banner = new JPanel(new BorderLayout()) {
             @Override
@@ -763,9 +759,7 @@ public class EmployeeForm extends JFrame {
         return btn;
     }
 
-    // ================= ICON CLASSES =================
-
-    // أيقونة الموظفين المرسومة للبانر العلوي بدلاً من المربع الفارغ
+    
     private static class HeaderUsersIcon implements Icon {
         private final int w, h;
         private final Color color;
