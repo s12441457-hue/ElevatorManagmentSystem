@@ -10,7 +10,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.sql.Connection;
 import com.mycompany.elevatormanagmentsystem.db.DBConnection;
-import java.sql.SQLException;
 
 public class SidebarPanel extends JPanel {
 
@@ -59,6 +58,9 @@ public class SidebarPanel extends JPanel {
         };
 
         for (String item : items) {
+            if (!hasAccess(item)) {
+                continue; // إخفاء الشاشات غير المصرح بها حسب دور المستخدم
+            }
             boolean isActive = item.equalsIgnoreCase(activeMenu);
             Color bg = isActive ? PRIMARY_BLUE : SIDEBAR_BG;
             JButton btn = createButton(item, new MenuNavIcon(item, 18, 18, Color.WHITE, bg), isActive);
@@ -74,16 +76,45 @@ public class SidebarPanel extends JPanel {
         bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
         bottomPanel.setBorder(new EmptyBorder(8, 12, 16, 12));
 
-        bottomPanel.add(createButton("Settings", new MenuNavIcon("Settings", 18, 18, Color.WHITE, SIDEBAR_BG), false));
+        boolean isSettingsActive = "Settings".equalsIgnoreCase(activeMenu);
+        Color settingsBg = isSettingsActive ? PRIMARY_BLUE : SIDEBAR_BG;
+        JButton settingsBtn = createButton("Settings", new MenuNavIcon("Settings", 18, 18, Color.WHITE, settingsBg), isSettingsActive);
+        if (!isSettingsActive) {
+            settingsBtn.addActionListener(e -> navigateTo("Settings"));
+        }
+        bottomPanel.add(settingsBtn);
         bottomPanel.add(Box.createVerticalStrut(4));
 
         JButton logoutBtn = createButton("Logout", new MenuNavIcon("Logout", 18, 18, Color.WHITE, SIDEBAR_BG), false);
-        logoutBtn.addActionListener(e -> System.exit(0));
+        logoutBtn.addActionListener(e -> handleLogout());
         bottomPanel.add(logoutBtn);
 
         add(logoPanel, BorderLayout.NORTH);
         add(menuPanel, BorderLayout.CENTER);
         add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    // ==================== التحقق من صلاحيات الوصول حسب الدور ====================
+    private boolean hasAccess(String menuItem) {
+        String role = (LoginForm.currentUserRole != null)
+                ? LoginForm.currentUserRole.toUpperCase()
+                : "ADMIN";
+
+        return switch (role) {
+            case "ADMIN" -> true; // المدير يرى كل شيء
+            case "ENGINEER" -> !menuItem.equals("Employees") && !menuItem.equals("Invoices");
+            case "TECHNICIAN" -> menuItem.equals("Dashboard")
+                    || menuItem.equals("Elevators")
+                    || menuItem.equals("Maintenance")
+                    || menuItem.equals("Spare Parts")
+                    || menuItem.equals("Visit Parts");
+            case "ACCOUNTANT" -> menuItem.equals("Dashboard")
+                    || menuItem.equals("Clients")
+                    || menuItem.equals("Projects")
+                    || menuItem.equals("Invoices")
+                    || menuItem.equals("Spare Parts");
+            default -> true;
+        };
     }
 
     private JButton createButton(String text, Icon icon, boolean active) {
@@ -101,19 +132,21 @@ public class SidebarPanel extends JPanel {
         btn.putClientProperty("JButton.buttonType", "roundRect");
         return btn;
     }
-private void navigateTo(String target) {
+
+    private void navigateTo(String target) {
         try {
             Connection activeConn = (this.connection != null && !this.connection.isClosed())
                     ? this.connection
                     : DBConnection.getConnection();
 
             JFrame nextForm = switch (target) {
+                case "Dashboard" -> instantiateForm("com.mycompany.elevatormanagmentsystem.ui.DashboardForm", activeConn);
+                case "Settings" -> instantiateForm("com.mycompany.elevatormanagmentsystem.ui.SettingsForm", activeConn);
                 case "Clients" -> new ClientForm(activeConn);
                 case "Buildings" -> new BuildingsForm(activeConn);
                 case "Employees" -> new EmployeeForm(activeConn);
                 case "Projects" -> new InstallationProjectsForm(activeConn);
                 case "Elevators" -> new ElevatorForm(activeConn);
-                // case "Dashboard" -> new DashboardForm(activeConn);
                 case "Maintenance" -> new MaintenanceVisitForm(activeConn);
                 case "Spare Parts" -> new SparePartForm(activeConn);
                 case "Visit Parts" -> new VisitSparePartForm(activeConn);
@@ -137,6 +170,39 @@ private void navigateTo(String target) {
                     "Navigation Error", JOptionPane.ERROR_MESSAGE);
         }
     }
+
+    private JFrame instantiateForm(String className, Connection conn) {
+        try {
+            Class<?> clazz = Class.forName(className);
+            return (JFrame) clazz.getConstructor(Connection.class).newInstance(conn);
+        } catch (ClassNotFoundException e) {
+            JOptionPane.showMessageDialog(currentFrame,
+                    "This screen (" + className.substring(className.lastIndexOf('.') + 1) + ") is being prepared next.",
+                    "Coming Soon", JOptionPane.INFORMATION_MESSAGE);
+            return null;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void handleLogout() {
+        int confirm = JOptionPane.showConfirmDialog(
+                currentFrame,
+                "Are you sure you want to sign out?",
+                "Confirm Logout",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (confirm == JOptionPane.YES_OPTION) {
+            LoginForm.currentLoggedInUser = "Administrator";
+            LoginForm.currentUserRole = "ADMIN";
+            LoginForm.currentEmployeeId = null;
+
+            new LoginForm(this.connection).setVisible(true);
+            currentFrame.dispose();
+        }
+    }
+
     private static class SidebarLogoIcon implements Icon {
         private final int w, h;
         private final Color bodyColor, cutoutColor;
