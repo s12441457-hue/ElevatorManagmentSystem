@@ -265,5 +265,15 @@ public class MaintenanceVisitDAO {
             );
         }
     }
-
+public int getNextMaintenanceId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(MaintenanceID), 0) + 1 FROM Maintenance_and_Visits";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

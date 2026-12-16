@@ -220,4 +220,15 @@ public class ClientDAO {
             ps.setString(parameterIndex, value.trim());
         }
     }
+    public int getNextClientId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(ClientID), 0) + 1 FROM Clients";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

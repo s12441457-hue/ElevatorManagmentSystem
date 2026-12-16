@@ -25,7 +25,6 @@ public class ClientForm extends JFrame {
     private final ClientDAO clientDAO = new ClientDAO();
     private List<Client> allClients = new ArrayList<>();
 
-    
     private static final Color SIDEBAR_BG = new Color(18, 63, 119);
     private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
     private static final Color CONTENT_BG = new Color(240, 245, 252);
@@ -73,6 +72,7 @@ public class ClientForm extends JFrame {
         add(createMainContent(), BorderLayout.CENTER);
 
         loadClients();
+        clearFields();
     }
 
     private static Connection getSafeConnection() {
@@ -82,6 +82,7 @@ public class ClientForm extends JFrame {
             return null;
         }
     }
+
     private JPanel createMainContent() {
         JPanel main = new JPanel(new BorderLayout(0, 12));
         main.setBackground(CONTENT_BG);
@@ -203,6 +204,7 @@ public class ClientForm extends JFrame {
 
         return row;
     }
+
     private JPanel createTableCard() {
         JPanel tableCard = new JPanel(new BorderLayout());
         tableCard.setBackground(Color.WHITE);
@@ -456,8 +458,13 @@ public class ClientForm extends JFrame {
         btnSave.setText("Save");
         btnDelete.setVisible(false);
 
-        txtClientId.setText("");
-        txtClientId.setEditable(true);
+        try {
+            txtClientId.setText(String.valueOf(clientDAO.getNextClientId()));
+            txtClientId.setEditable(false);
+        } catch (SQLException ex) {
+            txtClientId.setText("");
+            txtClientId.setEditable(true);
+        }
 
         txtFirstName.setText("");
         txtMiddleName.setText("");
@@ -564,8 +571,8 @@ public class ClientForm extends JFrame {
                         "Success",
                         JOptionPane.INFORMATION_MESSAGE
                 );
-                clearFields();
                 loadClients();
+                clearFields();
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -631,8 +638,8 @@ public class ClientForm extends JFrame {
                         "Deleted",
                         JOptionPane.INFORMATION_MESSAGE
                 );
-                clearFields();
                 loadClients();
+                clearFields();
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -720,7 +727,6 @@ public class ClientForm extends JFrame {
                 JOptionPane.WARNING_MESSAGE
         );
     }
-
 
     private static class UsersGroupIcon implements Icon {
         private final int w, h;

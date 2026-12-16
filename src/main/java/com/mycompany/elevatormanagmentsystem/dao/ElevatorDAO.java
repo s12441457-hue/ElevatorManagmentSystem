@@ -153,4 +153,15 @@ public class ElevatorDAO {
 
         return elevator;
     }
+    public int getNextElevatorId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(ElevatorID), 0) + 1 FROM Elevators";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

@@ -71,6 +71,7 @@ public class EmployeeForm extends JFrame {
         add(createMainContent(), BorderLayout.CENTER);
 
         loadEmployees();
+        prepareAddForm();
     }
 
     private static Connection getSafeConnection() {
@@ -447,8 +448,15 @@ public class EmployeeForm extends JFrame {
         formHeaderTitle.setIcon(new AddUserIcon(16, 16, Color.WHITE));
         btnSave.setText("Save");
         btnSave.setIcon(new SaveDiskIcon(14, 14, Color.WHITE));
-        txtId.setText("");
-        txtId.setEditable(true);
+
+        try {
+            txtId.setText(String.valueOf(employeeDAO.getNextEmployeeId()));
+            txtId.setEditable(false);
+        } catch (SQLException ex) {
+            txtId.setText("");
+            txtId.setEditable(true);
+        }
+
         txtFirst.setText("");
         txtMiddle.setText("");
         txtLast.setText("");
@@ -464,7 +472,7 @@ public class EmployeeForm extends JFrame {
         txtPolicyNo.setText("");
         refreshSupervisorOptions(null);
         cmbSupervisor.setSelectedIndex(0);
-        txtId.requestFocus();
+        txtFirst.requestFocus();
     }
 
     private void populateFormForEdit(Employee emp) {
@@ -566,9 +574,14 @@ public class EmployeeForm extends JFrame {
 
             boolean ok = isEditMode ? employeeDAO.updateEmployee(emp) : employeeDAO.addEmployee(emp);
             if (ok) {
-                JOptionPane.showMessageDialog(this, isEditMode ? "Employee updated successfully!" : "Employee added successfully!");
-                prepareAddForm();
+                JOptionPane.showMessageDialog(
+                        this,
+                        isEditMode ? "Employee updated successfully!" : "Employee added successfully!",
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
                 loadEmployees();
+                prepareAddForm();
             }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Please check numeric fields (Employee ID, Salary).",
@@ -710,7 +723,16 @@ public class EmployeeForm extends JFrame {
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
                         if (employeeDAO.deleteEmployee(id)) {
+                            JOptionPane.showMessageDialog(
+                                    EmployeeForm.this,
+                                    "Employee deleted successfully.",
+                                    "Deleted",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
                             loadEmployees();
+                            if (!isEditMode) {
+                                prepareAddForm();
+                            }
                         }
                     } catch (SQLException ex) {
                         String msg = "23503".equals(ex.getSQLState())
@@ -759,7 +781,6 @@ public class EmployeeForm extends JFrame {
         return btn;
     }
 
-    
     private static class HeaderUsersIcon implements Icon {
         private final int w, h;
         private final Color color;

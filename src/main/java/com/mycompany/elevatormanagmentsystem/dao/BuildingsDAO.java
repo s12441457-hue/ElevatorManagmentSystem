@@ -300,4 +300,14 @@ public class BuildingsDAO {
                 rs.getInt("ClientID")
         );
     }
+     public int getNextBuildingId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(BuildingID), 0) + 1 FROM Buildings";
+        try (PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

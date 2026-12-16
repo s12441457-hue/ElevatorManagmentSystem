@@ -95,6 +95,7 @@ public class MaintenanceVisitForm extends JFrame {
 
         loadComboBoxes();
         loadMaintenanceVisits();
+        clearForm();
     }
 
     private static Connection getSafeConnection() {
@@ -749,8 +750,8 @@ public class MaintenanceVisitForm extends JFrame {
                         isEditMode
                                 ? "Maintenance record updated successfully!"
                                 : "Maintenance record saved successfully!");
-                clearForm();
                 loadMaintenanceVisits();
+                clearForm();
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -794,8 +795,8 @@ public class MaintenanceVisitForm extends JFrame {
                 boolean deleted = maintenanceDAO.deleteMaintenanceVisit(id);
                 if (deleted) {
                     JOptionPane.showMessageDialog(this, "Maintenance record deleted successfully!");
-                    clearForm();
                     loadMaintenanceVisits();
+                    clearForm();
                 } else {
                     JOptionPane.showMessageDialog(this, "No maintenance record found with this ID.");
                 }
@@ -941,8 +942,14 @@ public class MaintenanceVisitForm extends JFrame {
         btnSave.setText("Save");
         btnDelete.setVisible(false);
 
-        maintenanceIdField.setText("");
-        maintenanceIdField.setEditable(true);
+        try {
+            maintenanceIdField.setText(String.valueOf(maintenanceDAO.getNextMaintenanceId()));
+            maintenanceIdField.setEditable(false);
+        } catch (SQLException ex) {
+            maintenanceIdField.setText("");
+            maintenanceIdField.setEditable(true);
+        }
+
         startDateField.setText("");
         endDateField.setText("");
         visitDateField.setText("");

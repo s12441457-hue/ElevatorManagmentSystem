@@ -505,7 +505,7 @@ public class DashboardForm extends JFrame {
     }
 
     // ==================== 4. جدول آخر 5 زيارات صيانة مسجلة ====================
-    private JPanel buildRecentVisitsCard() {
+  private JPanel buildRecentVisitsCard() {
         JPanel card = createAccessibleCard(new BorderLayout(0, 10), new EmptyBorder(14, 16, 14, 16), false, null);
         card.setPreferredSize(new Dimension(0, 245));
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 245));
@@ -564,6 +564,11 @@ public class DashboardForm extends JFrame {
         recentVisitsTable.getTableHeader().setBackground(TABLE_HEADER_BG);
         recentVisitsTable.getTableHeader().setForeground(SIDEBAR_BG);
         recentVisitsTable.getTableHeader().setPreferredSize(new Dimension(0, 34));
+
+        // توسيط عمود Visit ID (MNT-001)
+        DefaultTableCellRenderer centerIdRenderer = new DefaultTableCellRenderer();
+        centerIdRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        recentVisitsTable.getColumnModel().getColumn(0).setCellRenderer(centerIdRenderer);
 
         // تنسيق عمود الحالة بلون واضح
         recentVisitsTable.getColumnModel().getColumn(6).setCellRenderer(new DefaultTableCellRenderer() {
@@ -895,7 +900,7 @@ public class DashboardForm extends JFrame {
         }
     }
 
-   private void loadRecentVisitsTable(Connection conn) {
+ private void loadRecentVisitsTable(Connection conn) {
         recentVisitsModel.setRowCount(0);
         String sql = """
             SELECT mv.MaintenanceID,
@@ -919,7 +924,7 @@ public class DashboardForm extends JFrame {
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 recentVisitsModel.addRow(new Object[]{
-                    rs.getInt("MaintenanceID"),
+                    String.format("MNT-%03d", rs.getInt("MaintenanceID")),
                     rs.getString("ElevatorInfo"),
                     rs.getString("BuildingName"),
                     rs.getString("MaintenanceType"),

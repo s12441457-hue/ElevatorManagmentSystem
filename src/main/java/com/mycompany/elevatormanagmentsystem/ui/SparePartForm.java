@@ -432,20 +432,26 @@ public class SparePartForm extends JFrame {
         formPanel.setBorder(new EmptyBorder(18, 20, 12, 20));
 
         JTextField txtId = new JTextField();
-        txtId.putClientProperty("JTextField.placeholderText", "e.g. 1 or SP-001");
         JTextField txtName = new JTextField();
         JTextField txtPrice = new JTextField();
         JTextField txtStockQty = new JTextField();
         JTextField txtReorderLevel = new JTextField();
 
         if (isEdit) {
-            txtId.setText(String.valueOf(existing.getPartId()));
+            txtId.setText(formatPartCode(existing.getPartId()));
             txtId.setEditable(false);
             txtName.setText(existing.getPartName());
             txtPrice.setText(existing.getUnitPrice() != null ? existing.getUnitPrice().toPlainString() : "");
             txtStockQty.setText(String.valueOf(existing.getStockQuantity()));
             txtReorderLevel.setText(String.valueOf(existing.getReorderLevel()));
         } else {
+            try {
+                txtId.setText(formatPartCode(sparePartDAO.getNextPartId()));
+                txtId.setEditable(false);
+            } catch (SQLException ex) {
+                txtId.putClientProperty("JTextField.placeholderText", "e.g. 1 or SP-001");
+                txtId.setEditable(true);
+            }
             txtReorderLevel.setText("10");
         }
 
@@ -500,6 +506,12 @@ public class SparePartForm extends JFrame {
                 boolean ok = isEdit ? sparePartDAO.updateSparePart(part) : sparePartDAO.addSparePart(part);
                 if (ok) {
                     dialog.dispose();
+                    JOptionPane.showMessageDialog(
+                            this,
+                            isEdit ? "Spare part updated successfully!" : "Spare part added successfully!",
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
                     loadSpareParts();
                 }
             } catch (NumberFormatException ex) {
@@ -596,6 +608,12 @@ public class SparePartForm extends JFrame {
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
                         if (sparePartDAO.deleteSparePart(id)) {
+                            JOptionPane.showMessageDialog(
+                                    SparePartForm.this,
+                                    "Spare part deleted successfully.",
+                                    "Deleted",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
                             loadSpareParts();
                         }
                     } catch (SQLException ex) {

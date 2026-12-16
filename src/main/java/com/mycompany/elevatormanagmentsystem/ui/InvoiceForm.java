@@ -128,7 +128,6 @@ public class InvoiceForm extends JFrame {
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
 
-        // زر تصدير الجدول إلى ملف CSV / Excel
         JButton exportBtn = new JButton("Export CSV");
         exportBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
         exportBtn.setBackground(Color.WHITE);
@@ -274,8 +273,8 @@ public class InvoiceForm extends JFrame {
         table.getColumnModel().getColumn(7).setCellRenderer(new PaymentStatusPillRenderer());
         table.getColumnModel().getColumn(9).setCellRenderer(new ActionCellRenderer());
         table.getColumnModel().getColumn(9).setCellEditor(new ActionCellEditor());
-        table.getColumnModel().getColumn(9).setMinWidth(82);
-        table.getColumnModel().getColumn(9).setMaxWidth(82);
+        table.getColumnModel().getColumn(9).setMinWidth(92);
+        table.getColumnModel().getColumn(9).setMaxWidth(92);
 
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -350,7 +349,6 @@ public class InvoiceForm extends JFrame {
         detailsGrid.add(new JLabel(""));
         detailsGrid.add(new JLabel(""));
 
-        // الجهة اليمنى: الختم المائل + أزرار View Details و Print
         JPanel rightZone = new JPanel(new BorderLayout(0, 8));
         rightZone.setOpaque(false);
         rightZone.setPreferredSize(new Dimension(285, 0));
@@ -611,7 +609,6 @@ public class InvoiceForm extends JFrame {
         String statusBg = "Paid".equalsIgnoreCase(status) ? "#DCFCE7"
                 : ("Partially Paid".equalsIgnoreCase(status) ? "#FEF3C7" : "#FEE2E2");
 
-        // تصميم مضغوط أفقياً ليظهر بالكامل في صفحة واحدة (Single-Page A4 Executive Invoice)
         String html = String.format("""
             <html>
             <head>
@@ -932,6 +929,13 @@ public class InvoiceForm extends JFrame {
             if (existing.getMaintenanceId() != null) {
                 txtMaintenanceId.setText(String.valueOf(existing.getMaintenanceId()));
             }
+        } else {
+            try {
+                txtId.setText(formatInvoiceCode(invoiceDAO.getNextInvoiceId()));
+                txtId.setEditable(false);
+            } catch (SQLException ex) {
+                txtId.setEditable(true);
+            }
         }
 
         Runnable updateSourceFields = () -> {
@@ -1034,6 +1038,12 @@ public class InvoiceForm extends JFrame {
                 boolean ok = isEdit ? invoiceDAO.updateInvoice(inv) : invoiceDAO.addInvoice(inv);
                 if (ok) {
                     dialog.dispose();
+                    JOptionPane.showMessageDialog(
+                            this,
+                            isEdit ? "Invoice updated successfully!" : "Invoice added successfully!",
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
                     loadInvoices();
                 }
             } catch (NumberFormatException ex) {
@@ -1077,7 +1087,6 @@ public class InvoiceForm extends JFrame {
         return String.format("INV-%03d", id);
     }
 
-    // ==================== الختم المائل في بطاقة الملخص ====================
     private static class StampPanel extends JPanel {
         private String status = "";
 
@@ -1127,51 +1136,32 @@ public class InvoiceForm extends JFrame {
         }
     }
 
-    // ==================== عارض شارة حالة الدفع في الجدول ====================
     private static class PaymentStatusPillRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
             String status = value != null ? value.toString() : "Unpaid";
-            JPanel wrapper = new JPanel(new GridBagLayout());
-            wrapper.setOpaque(true);
-            wrapper.setBackground(isSelected ? TABLE_HEADER_BG : Color.WHITE);
+            lbl.setText(status);
+            lbl.setHorizontalAlignment(SwingConstants.CENTER);
+            lbl.setFont(new Font("Segoe UI", Font.BOLD, 13));
 
-            JLabel pill = new JLabel(status, SwingConstants.CENTER) {
-                @Override
-                protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color bg = switch (status.toLowerCase(Locale.ROOT)) {
-                        case "paid" -> new Color(220, 248, 232);
-                        case "partially paid" -> new Color(254, 243, 199);
-                        default -> new Color(254, 226, 226);
-                    };
-                    g2.setColor(bg);
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                    g2.dispose();
-                    super.paintComponent(g);
-                }
-            };
             Color fg = switch (status.toLowerCase(Locale.ROOT)) {
-                case "paid" -> new Color(21, 128, 61);
-                case "partially paid" -> new Color(180, 83, 9);
-                default -> DANGER_RED;
+                case "paid" -> new Color(0, 153, 68);
+                case "partially paid" -> new Color(180, 95, 6);
+                default -> new Color(204, 0, 0);
             };
-            pill.setForeground(fg);
-            pill.setFont(new Font("Segoe UI", Font.BOLD, 11));
-            pill.setPreferredSize(new Dimension(96, 24));
-            wrapper.add(pill);
-            return wrapper;
+            lbl.setForeground(fg);
+            lbl.setBackground(isSelected ? TABLE_HEADER_BG : Color.WHITE);
+            return lbl;
         }
     }
 
-    // ==================== أزرار التعديل والحذف داخل صف الجدول ====================
     private class ActionCellRenderer extends JPanel implements TableCellRenderer {
         ActionCellRenderer() {
-            setLayout(new FlowLayout(FlowLayout.CENTER, 6, 7));
+            setLayout(new FlowLayout(FlowLayout.CENTER, 6, 6));
             setOpaque(true);
-            JButton btnEdit = createMiniActionBtn(new EditPenIcon(13, 13, PRIMARY_BLUE));
-            JButton btnDel = createMiniActionBtn(new TrashIcon(13, 13, DANGER_RED));
+            JButton btnEdit = createMiniActionBtn(new EditPenIcon(14, 14, Color.WHITE), PRIMARY_BLUE);
+            JButton btnDel = createMiniActionBtn(new TrashIcon(14, 14, Color.WHITE), DANGER_RED);
             add(btnEdit);
             add(btnDel);
         }
@@ -1188,12 +1178,12 @@ public class InvoiceForm extends JFrame {
         private int currentRow;
 
         ActionCellEditor() {
-            panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 7));
+            panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 6));
             panel.setOpaque(true);
             panel.setBackground(TABLE_HEADER_BG);
 
-            JButton btnEdit = createMiniActionBtn(new EditPenIcon(13, 13, PRIMARY_BLUE));
-            JButton btnDel = createMiniActionBtn(new TrashIcon(13, 13, DANGER_RED));
+            JButton btnEdit = createMiniActionBtn(new EditPenIcon(14, 14, Color.WHITE), PRIMARY_BLUE);
+            JButton btnDel = createMiniActionBtn(new TrashIcon(14, 14, Color.WHITE), DANGER_RED);
 
             btnEdit.addActionListener(e -> {
                 fireEditingStopped();
@@ -1225,12 +1215,13 @@ public class InvoiceForm extends JFrame {
         }
     }
 
-    private JButton createMiniActionBtn(Icon icon) {
+    private JButton createMiniActionBtn(Icon icon, Color bgColor) {
         JButton b = new JButton(icon);
-        b.setPreferredSize(new Dimension(28, 28));
-        b.setBackground(CONTENT_BG);
+        b.setPreferredSize(new Dimension(32, 28));
+        b.setBackground(bgColor);
         b.setFocusPainted(false);
-        b.setBorder(new LineBorder(BORDER_BLUE, 1, true));
+        b.setBorder(BorderFactory.createEmptyBorder());
+        b.putClientProperty("JButton.buttonType", "roundRect");
         b.setCursor(new Cursor(Cursor.HAND_CURSOR));
         return b;
     }
@@ -1247,6 +1238,12 @@ public class InvoiceForm extends JFrame {
         if (confirm == JOptionPane.YES_OPTION) {
             try {
                 if (invoiceDAO.deleteInvoice(target.getInvoiceId())) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Invoice deleted successfully.",
+                            "Deleted",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
                     loadInvoices();
                 }
             } catch (SQLException ex) {
@@ -1256,7 +1253,6 @@ public class InvoiceForm extends JFrame {
         }
     }
 
-    // ==================== الأيقونات المتجهة المصمتة ====================
     private static class SearchGlassIcon implements Icon {
         private final int w, h;
         private final Color color;
@@ -1347,9 +1343,18 @@ public class InvoiceForm extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
-            g2.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawLine(x + 3, y + h - 3, x + w - 3, y + 3);
-            g2.drawLine(x + 2, y + h - 2, x + 5, y + h - 2);
+            Polygon body = new Polygon(
+                new int[]{x + 3, x + w - 5, x + w - 2, x + 6},
+                new int[]{y + h - 6, y + 2, y + 5, y + h - 3},
+                4
+            );
+            g2.fillPolygon(body);
+            Polygon tip = new Polygon(
+                new int[]{x + 2, x + 3, x + 6},
+                new int[]{y + h - 2, y + h - 6, y + h - 3},
+                3
+            );
+            g2.fillPolygon(tip);
             g2.dispose();
         }
     }
@@ -1366,8 +1371,11 @@ public class InvoiceForm extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawRect(x + 5, y + 1, w - 10, 2);
             g2.drawLine(x + 2, y + 3, x + w - 2, y + 3);
-            g2.drawRect(x + 4, y + 4, w - 8, h - 6);
+            g2.drawRoundRect(x + 3, y + 4, w - 6, h - 6, 2, 2);
+            g2.drawLine(x + 6, y + 6, x + 6, y + h - 4);
+            g2.drawLine(x + w - 6, y + 6, x + w - 6, y + h - 4);
             g2.dispose();
         }
     }

@@ -184,4 +184,15 @@ public class InstallationProjectsDAO {
                 rs.getInt("BuildingID")
         );
     }
+    public int getNextProjectId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(ProjectID), 0) + 1 FROM InstallationProjects";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

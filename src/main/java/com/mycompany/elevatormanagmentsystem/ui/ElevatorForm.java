@@ -321,6 +321,14 @@ public class ElevatorForm extends JFrame {
             txtSerial.setText(existing.getSerialNumber());
             txtProjectId.setText(existing.getProjectId() != null ? String.valueOf(existing.getProjectId()) : "");
             txtBuildingId.setText(String.valueOf(existing.getBuildingId()));
+        } else {
+            try {
+                txtId.setText(String.valueOf(elevatorDAO.getNextElevatorId()));
+                txtId.setEditable(false);
+            } catch (SQLException ex) {
+                txtId.setText("");
+                txtId.setEditable(true);
+            }
         }
 
         formPanel.add(new JLabel("Elevator ID:"));
@@ -344,7 +352,7 @@ public class ElevatorForm extends JFrame {
         formPanel.add(new JLabel("Building ID:"));
         formPanel.add(txtBuildingId);
 
-        JButton btnSave = new JButton("Save");
+        JButton btnSave = new JButton(isEdit ? "Update" : "Save");
         btnSave.setBackground(PRIMARY_BLUE);
         btnSave.setForeground(Color.WHITE);
         btnSave.setFocusPainted(false);
@@ -389,8 +397,21 @@ public class ElevatorForm extends JFrame {
                 boolean ok = isEdit ? elevatorDAO.updateElevator(elevator) : elevatorDAO.addElevator(elevator);
 
                 if (ok) {
+                    JOptionPane.showMessageDialog(
+                            dialog,
+                            isEdit ? "Elevator updated successfully." : "Elevator added successfully.",
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
                     dialog.dispose();
                     loadElevators();
+                } else {
+                    JOptionPane.showMessageDialog(
+                            dialog,
+                            isEdit ? "No elevator found with ID " + id : "Elevator was not added.",
+                            "Operation Failed",
+                            JOptionPane.WARNING_MESSAGE
+                    );
                 }
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(dialog, "Please enter valid numeric values for IDs, capacity, speed, and year.",
@@ -485,6 +506,12 @@ public class ElevatorForm extends JFrame {
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
                         if (elevatorDAO.deleteElevator(id)) {
+                            JOptionPane.showMessageDialog(
+                                    ElevatorForm.this,
+                                    "Elevator deleted successfully.",
+                                    "Deleted",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
                             loadElevators();
                         }
                     } catch (SQLException ex) {

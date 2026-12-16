@@ -71,13 +71,13 @@ public class InstallationProjectsForm extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        
         add(new SidebarPanel(this, "Projects", this.connection), BorderLayout.WEST);
         add(createMainContent(), BorderLayout.CENTER);
 
         loadEmployees();
         loadBuildings();
         loadProjects();
+        prepareAddForm();
     }
 
     private static Connection getSafeConnection() {
@@ -279,7 +279,7 @@ public class InstallationProjectsForm extends JFrame {
         cardsGrid.add(createStatCard(new CheckCircleIcon(28, 28, new Color(34, 150, 83)), lblCompletedProjects, "Completed"));
         cardsGrid.add(createStatCard(new ClockProgressIcon(28, 28, PRIMARY_BLUE), lblInProgressProjects, "In Progress"));
 
-       JPanel skylineStrip = new JPanel() {
+        JPanel skylineStrip = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -451,6 +451,7 @@ public class InstallationProjectsForm extends JFrame {
         field.setPreferredSize(new Dimension(145, 30));
         panel.add(field, gbc);
     }
+
     private void loadEmployees() {
         cmbEngineer.removeAllItems();
         if (connection == null) return;
@@ -545,15 +546,22 @@ public class InstallationProjectsForm extends JFrame {
         isEditMode = false;
         formHeaderTitle.setText("Project Details");
         btnSave.setText("Save");
-        txtProjectId.setText("");
-        txtProjectId.setEditable(true);
+
+        try {
+            txtProjectId.setText(String.valueOf(projectDAO.getNextProjectId()));
+            txtProjectId.setEditable(false);
+        } catch (SQLException ex) {
+            txtProjectId.setText("");
+            txtProjectId.setEditable(true);
+        }
+
         txtProjectName.setText("");
         txtStartDate.setText("");
         txtEndDate.setText("");
         cmbStatus.setSelectedIndex(0);
         if (cmbEngineer.getItemCount() > 0) cmbEngineer.setSelectedIndex(0);
         if (cmbBuilding.getItemCount() > 0) cmbBuilding.setSelectedIndex(0);
-        txtProjectId.requestFocus();
+        txtProjectName.requestFocus();
     }
 
     private void populateFormForEdit(InstallationProject p) {
@@ -603,10 +611,14 @@ public class InstallationProjectsForm extends JFrame {
 
             boolean ok = isEditMode ? projectDAO.updateProject(project) : projectDAO.addProject(project);
             if (ok) {
-                JOptionPane.showMessageDialog(this,
-                        isEditMode ? "Project updated successfully!" : "Project added successfully!");
-                prepareAddForm();
+                JOptionPane.showMessageDialog(
+                        this,
+                        isEditMode ? "Project updated successfully!" : "Project added successfully!",
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
                 loadProjects();
+                prepareAddForm();
             }
         } catch (NumberFormatException ex) {
             showError("Project ID must be a valid positive number.");
@@ -658,7 +670,6 @@ public class InstallationProjectsForm extends JFrame {
     private void showError(String message) {
         JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
     }
-
 
     private static class StatusBadgeRenderer extends DefaultTableCellRenderer {
         @Override
@@ -727,6 +738,12 @@ public class InstallationProjectsForm extends JFrame {
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
                         if (projectDAO.deleteProject(id)) {
+                            JOptionPane.showMessageDialog(
+                                    InstallationProjectsForm.this,
+                                    "Project deleted successfully.",
+                                    "Deleted",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
                             loadProjects();
                             prepareAddForm();
                         }
@@ -810,7 +827,6 @@ public class InstallationProjectsForm extends JFrame {
         }
     }
 
-
     private static class BriefcaseIcon implements Icon {
         private final int w, h;
         private final Color color;
@@ -823,9 +839,7 @@ public class InstallationProjectsForm extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
             g2.setStroke(new BasicStroke(2f));
-            // مقبض الحقيبة
             g2.drawRoundRect(x + w / 2 - 5, y + 2, 10, 5, 3, 3);
-            // جسم الحقيبة
             g2.fillRoundRect(x + 2, y + 6, w - 4, h - 8, 5, 5);
             g2.setColor(Color.WHITE);
             g2.fillRect(x + 2, y + h / 2 + 1, w - 4, 2);

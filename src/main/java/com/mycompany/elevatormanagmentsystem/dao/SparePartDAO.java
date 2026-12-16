@@ -100,4 +100,15 @@ public class SparePartDAO {
         part.setReorderLevel(rs.getInt("ReorderLevel"));
         return part;
     }
+    public int getNextPartId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(PartID), 0) + 1 FROM Spare_Parts";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 1;
+    }
 }

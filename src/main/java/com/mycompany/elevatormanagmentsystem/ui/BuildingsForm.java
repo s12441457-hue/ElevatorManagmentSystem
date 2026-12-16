@@ -26,7 +26,6 @@ import java.util.Map;
 
 public class BuildingsForm extends JFrame {
 
-    
     private static final Color SIDEBAR_BG = new Color(18, 63, 119);
     private static final Color PRIMARY_BLUE = new Color(36, 99, 175);
     private static final Color CONTENT_BG = new Color(240, 245, 252);
@@ -39,7 +38,6 @@ public class BuildingsForm extends JFrame {
     private List<Building> allBuildings = new ArrayList<>();
     private final Map<Integer, String> clientNamesById = new HashMap<>();
 
-    
     private JLabel formTitleLabel;
     private final JTextField txtBuildingId = new JTextField();
     private final JTextField txtBuildingName = new JTextField();
@@ -97,13 +95,13 @@ public class BuildingsForm extends JFrame {
         tblBuildings = new JTable(tableModel);
         styleTable();
 
-      
         add(new SidebarPanel(this, "Buildings", connection), BorderLayout.WEST);
         add(buildMainContent(), BorderLayout.CENTER);
 
         registerEvents();
         loadClients();
         loadBuildingsTable();
+        clearForm();
     }
 
     private JPanel buildMainContent() {
@@ -577,7 +575,10 @@ public class BuildingsForm extends JFrame {
         } catch (IllegalArgumentException ex) {
             showValidationError(ex.getMessage());
         } catch (SQLException ex) {
-            showError("Database error while saving building:\n" + ex.getMessage());
+            String msg = "23505".equals(ex.getSQLState())
+                    ? "Building ID already exists. Please enter a unique Building ID."
+                    : "Database error while saving building:\n" + ex.getMessage();
+            showError(msg);
         }
     }
 
@@ -645,8 +646,14 @@ public class BuildingsForm extends JFrame {
         btnSave.setText("Save");
         btnDelete.setVisible(false);
 
-        txtBuildingId.setText("");
-        txtBuildingId.setEditable(true);
+        try {
+            txtBuildingId.setText(String.valueOf(buildingsDAO.getNextBuildingId()));
+            txtBuildingId.setEditable(false);
+        } catch (SQLException ex) {
+            txtBuildingId.setText("");
+            txtBuildingId.setEditable(true);
+        }
+
         txtBuildingName.setText("");
         if (cmbCity.getItemCount() > 0) {
             cmbCity.setSelectedIndex(0);
