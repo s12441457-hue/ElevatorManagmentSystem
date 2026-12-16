@@ -2,6 +2,7 @@ package com.mycompany.elevatormanagmentsystem.ui;
 
 import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.db.DBConnection;
+import com.mycompany.elevatormanagmentsystem.ui.components.ReportExportUtil;
 import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
 
 import javax.swing.*;
@@ -113,25 +114,25 @@ public class DashboardForm extends JFrame {
         JPanel scrollContainer = new JPanel();
         scrollContainer.setLayout(new BoxLayout(scrollContainer, BoxLayout.Y_AXIS));
         scrollContainer.setBackground(CONTENT_BG);
-        scrollContainer.setBorder(new EmptyBorder(18, 22, 24, 22));
+        scrollContainer.setBorder(new EmptyBorder(16, 16, 22, 16));
 
         // القسم الأول: الشريط الترحيبي والفلتر الزمني
         JPanel headerSection = buildTopHeader();
         headerSection.setAlignmentX(Component.LEFT_ALIGNMENT);
         scrollContainer.add(headerSection);
-        scrollContainer.add(Box.createVerticalStrut(16));
+        scrollContainer.add(Box.createVerticalStrut(14));
 
         // القسم الثاني: صف بطاقات المؤشرات السريعة الـ 4 (KPI Cards)
         JPanel kpiSection = buildKpiCardsRow();
         kpiSection.setAlignmentX(Component.LEFT_ALIGNMENT);
         scrollContainer.add(kpiSection);
-        scrollContainer.add(Box.createVerticalStrut(18));
+        scrollContainer.add(Box.createVerticalStrut(16));
 
         // القسم الثالث: شبكة التحليلات والرسوم البيانية وتنبيهات المخزون (2 × 2)
         JPanel analyticsSection = buildAnalyticsGrid();
         analyticsSection.setAlignmentX(Component.LEFT_ALIGNMENT);
         scrollContainer.add(analyticsSection);
-        scrollContainer.add(Box.createVerticalStrut(18));
+        scrollContainer.add(Box.createVerticalStrut(16));
 
         // القسم الرابع: جدول آخر 5 زيارات صيانة مسجلة
         JPanel recentVisitsSection = buildRecentVisitsCard();
@@ -159,14 +160,14 @@ public class DashboardForm extends JFrame {
 
     // ==================== 1. الشريط الترحيبي العلوي ====================
     private JPanel buildTopHeader() {
-        JPanel header = createAccessibleCard(new BorderLayout(16, 0), new EmptyBorder(14, 18, 14, 18), false, null);
-        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+        JPanel header = createAccessibleCard(new BorderLayout(12, 0), new EmptyBorder(12, 16, 12, 16), false, null);
+        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
 
         // اليسار: أيقونة + اسم المستخدم + شارة الدور
-        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         leftBox.setOpaque(false);
 
-        JLabel iconLbl = new JLabel(new AnalyticsHeaderIcon(32, 32, SIDEBAR_BG, PRIMARY_BLUE));
+        JLabel iconLbl = new JLabel(new AnalyticsHeaderIcon(30, 30, SIDEBAR_BG, PRIMARY_BLUE));
         leftBox.add(iconLbl);
 
         JPanel titleStack = new JPanel();
@@ -180,7 +181,7 @@ public class DashboardForm extends JFrame {
         nameRow.setOpaque(false);
 
         JLabel welcomeLbl = new JLabel("Welcome back, " + userName);
-        welcomeLbl.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        welcomeLbl.setFont(new Font("Segoe UI", Font.BOLD, 19));
         welcomeLbl.setForeground(SIDEBAR_BG);
 
         JLabel roleBadge = new JLabel(" " + userRole + " ");
@@ -195,7 +196,7 @@ public class DashboardForm extends JFrame {
 
         String todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH));
         JLabel subLbl = new JLabel("System Overview & Live Analytics  •  " + todayStr);
-        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subLbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         subLbl.setForeground(TEXT_MUTED);
 
         titleStack.add(nameRow);
@@ -205,24 +206,24 @@ public class DashboardForm extends JFrame {
         leftBox.add(titleStack);
 
         // اليمين: فلتر الفترة الزمنية + زر التحديث
-        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
+        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         rightBox.setOpaque(false);
 
         JPanel filterBox = new JPanel(new BorderLayout(6, 0));
         filterBox.setBackground(CONTENT_BG);
         filterBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER_BLUE, 1, true),
-                new EmptyBorder(5, 10, 5, 8)
+                new EmptyBorder(4, 8, 4, 6)
         ));
 
-        JLabel calIcon = new JLabel(new CalendarFilterIcon(16, 16, SIDEBAR_BG));
+        JLabel calIcon = new JLabel(new CalendarFilterIcon(15, 15, SIDEBAR_BG));
         cmbDateRange = new JComboBox<>(new String[]{
             "All Time (2025 - 2026)",
             "This Year (2026)",
             "Last 6 Months",
             "Last 12 Months"
         });
-        cmbDateRange.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        cmbDateRange.setFont(new Font("Segoe UI", Font.BOLD, 12));
         cmbDateRange.setForeground(SIDEBAR_BG);
         cmbDateRange.setBackground(CONTENT_BG);
         cmbDateRange.setBorder(BorderFactory.createEmptyBorder());
@@ -234,14 +235,14 @@ public class DashboardForm extends JFrame {
         filterBox.add(calIcon, BorderLayout.WEST);
         filterBox.add(cmbDateRange, BorderLayout.CENTER);
 
-        JButton btnRefresh = new JButton("Refresh", new RefreshSyncIcon(15, 15, Color.WHITE));
+        JButton btnRefresh = new JButton("Refresh", new RefreshSyncIcon(14, 14, Color.WHITE));
         btnRefresh.setMnemonic(KeyEvent.VK_R);
-        btnRefresh.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnRefresh.setFont(new Font("Segoe UI", Font.BOLD, 12));
         btnRefresh.setBackground(PRIMARY_BLUE);
         btnRefresh.setForeground(Color.WHITE);
         btnRefresh.setFocusPainted(true);
         btnRefresh.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnRefresh.setPreferredSize(new Dimension(108, 36));
+        btnRefresh.setPreferredSize(new Dimension(98, 34));
         btnRefresh.setToolTipText("Reload live data from database (F5 or Alt+R)");
         btnRefresh.getAccessibleContext().setAccessibleName("Refresh Dashboard Data");
         btnRefresh.putClientProperty("FlatLaf.style", "arc: 10");
@@ -257,10 +258,10 @@ public class DashboardForm extends JFrame {
 
     // ==================== 2. صف بطاقات المؤشرات الرئيسية الـ 4 (KPI Cards) ====================
     private JPanel buildKpiCardsRow() {
-        JPanel row = new JPanel(new GridLayout(1, 4, 16, 0));
+        JPanel row = new JPanel(new GridLayout(1, 4, 12, 0));
         row.setOpaque(false);
-        row.setPreferredSize(new Dimension(0, 126));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 126));
+        row.setPreferredSize(new Dimension(0, 124));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 124));
 
         // بطاقة 1: إجمالي المصاعد
         lblKpiElevatorsVal = new JLabel("0");
@@ -324,7 +325,7 @@ public class DashboardForm extends JFrame {
     private JPanel createKpiCard(String title, JLabel valLabel, JLabel subLabel, Icon icon, Color badgeColor, String targetScreen) {
         JPanel card = createAccessibleCard(
                 new BorderLayout(0, 8),
-                new EmptyBorder(14, 16, 16, 16),
+                new EmptyBorder(12, 14, 14, 14),
                 true,
                 () -> openScreen(targetScreen)
         );
@@ -332,7 +333,7 @@ public class DashboardForm extends JFrame {
         card.getAccessibleContext().setAccessibleDescription("Press Enter or click to open " + targetScreen);
         card.setToolTipText("Click or press Enter to open " + targetScreen);
 
-        JPanel topRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel topRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         topRow.setOpaque(false);
 
         JPanel iconBadge = new JPanel(new GridBagLayout()) {
@@ -347,20 +348,20 @@ public class DashboardForm extends JFrame {
             }
         };
         iconBadge.setOpaque(false);
-        iconBadge.setPreferredSize(new Dimension(34, 34));
+        iconBadge.setPreferredSize(new Dimension(32, 32));
         iconBadge.add(new JLabel(icon));
 
         JLabel titleLbl = new JLabel(title);
-        titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 13));
         titleLbl.setForeground(SIDEBAR_BG);
 
         topRow.add(iconBadge);
         topRow.add(titleLbl);
 
-        valLabel.setFont(new Font("Segoe UI", Font.BOLD, 25));
+        valLabel.setFont(new Font("Segoe UI", Font.BOLD, 23));
         valLabel.setForeground(SIDEBAR_BG);
 
-        subLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        subLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         subLabel.setForeground(TEXT_MUTED);
 
         JPanel bottomStack = new JPanel();
@@ -377,37 +378,55 @@ public class DashboardForm extends JFrame {
 
     // ==================== 3. شبكة الرسوم البيانية وتنبيهات المخزون (2 × 2) ====================
     private JPanel buildAnalyticsGrid() {
-        JPanel grid = new JPanel(new GridLayout(2, 2, 18, 18));
+        JPanel grid = new JPanel(new GridLayout(2, 2, 14, 14));
         grid.setOpaque(false);
         grid.setPreferredSize(new Dimension(0, 470));
         grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 470));
 
         // البطاقة 1: مخطط توزيع حالة المصاعد
-        JPanel card1 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 16, 14, 16), false, null);
+        JPanel card1 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 14, 14, 14), false, null);
         card1.add(buildCardHeader("Elevator Status Distribution", "Hover slices • Click to view", null), BorderLayout.NORTH);
         elevatorChartPanel = new ElevatorDonutPanel();
         card1.add(elevatorChartPanel, BorderLayout.CENTER);
 
         // البطاقة 2: مخطط نشاط الصيانة الشهري
-        JPanel card2 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 16, 14, 16), false, null);
+        JPanel card2 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 14, 14, 14), false, null);
         card2.add(buildCardHeader("Maintenance Activity", "Monthly visits trend", null), BorderLayout.NORTH);
         maintenanceChartPanel = new MaintenanceLinePanel();
         card2.add(maintenanceChartPanel, BorderLayout.CENTER);
 
-        // البطاقة 3: جدول تنبيهات نقص مخزون قطع الغيار
-        JPanel card3 = createAccessibleCard(new BorderLayout(0, 8), new EmptyBorder(14, 16, 14, 16), false, null);
-        card3.add(buildCardHeader("Spare Parts Stock Alerts", "Double-click or Enter to restock", new WarningTriangleIcon(18, 18, WARNING_ORANGE)), BorderLayout.NORTH);
+        // البطاقة 3: جدول تنبيهات نقص مخزون قطع الغيار + زر تصدير التنبيهات
+        JPanel card3 = createAccessibleCard(new BorderLayout(0, 8), new EmptyBorder(14, 14, 14, 14), false, null);
+        JButton btnExportAlerts = new JButton("Export Alerts");
+        btnExportAlerts.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        btnExportAlerts.setForeground(SIDEBAR_BG);
+        btnExportAlerts.setBackground(TABLE_HEADER_BG);
+        btnExportAlerts.setFocusPainted(false);
+        btnExportAlerts.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnExportAlerts.setPreferredSize(new Dimension(104, 24));
+        btnExportAlerts.putClientProperty("FlatLaf.style", "arc: 8");
+        btnExportAlerts.addActionListener(e ->
+                ReportExportUtil.exportTableToCSV(this, stockAlertsTable, "Low_Stock_Alerts")
+        );
+
+        JPanel alertsHeader = buildCardHeader("Spare Parts Stock Alerts", "", new WarningTriangleIcon(18, 18, WARNING_ORANGE));
+        JPanel alertsRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        alertsRight.setOpaque(false);
+        alertsRight.add(btnExportAlerts);
+        alertsHeader.add(alertsRight, BorderLayout.EAST);
+
+        card3.add(alertsHeader, BorderLayout.NORTH);
         card3.add(buildStockAlertsTable(), BorderLayout.CENTER);
 
         // البطاقة 4: ملخص الفواتير (أو ملخص المشاريع للمهندس والفني)
         boolean canViewInvoices = isFinancialRole();
         String card4Title = canViewInvoices ? "Invoices Summary" : "Installation Projects Summary";
-        String card4Sub = canViewInvoices ? "Paid vs. Pending Invoices" : "Completed vs. In Progress";
+        String card4Sub = canViewInvoices ? "Paid vs. Pending" : "Completed vs. In Progress";
         Icon card4Icon = canViewInvoices
                 ? new InvoiceDocIcon(18, 18, PRIMARY_BLUE)
                 : new ProjectBriefcaseIcon(18, 18, PRIMARY_BLUE);
 
-        JPanel card4 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 16, 14, 16), false, null);
+        JPanel card4 = createAccessibleCard(new BorderLayout(0, 6), new EmptyBorder(14, 14, 14, 14), false, null);
         card4.add(buildCardHeader(card4Title, card4Sub, card4Icon), BorderLayout.NORTH);
         invoicesChartPanel = new InvoicesDonutPanel(canViewInvoices);
         card4.add(invoicesChartPanel, BorderLayout.CENTER);
@@ -487,15 +506,40 @@ public class DashboardForm extends JFrame {
 
     // ==================== 4. جدول آخر 5 زيارات صيانة مسجلة ====================
     private JPanel buildRecentVisitsCard() {
-        JPanel card = createAccessibleCard(new BorderLayout(0, 10), new EmptyBorder(16, 18, 16, 18), false, null);
+        JPanel card = createAccessibleCard(new BorderLayout(0, 10), new EmptyBorder(14, 16, 14, 16), false, null);
         card.setPreferredSize(new Dimension(0, 245));
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 245));
 
+        JButton btnExportVisits = new JButton("Export CSV");
+        btnExportVisits.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        btnExportVisits.setForeground(SIDEBAR_BG);
+        btnExportVisits.setBackground(TABLE_HEADER_BG);
+        btnExportVisits.setFocusPainted(false);
+        btnExportVisits.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnExportVisits.setPreferredSize(new Dimension(104, 24));
+        btnExportVisits.setToolTipText("Export recent maintenance visits to Excel (CSV)");
+        btnExportVisits.putClientProperty("FlatLaf.style", "arc: 8");
+        btnExportVisits.addActionListener(e ->
+                ReportExportUtil.exportTableToCSV(this, recentVisitsTable, "Dashboard_Recent_Visits")
+        );
+
         JPanel headerRow = buildCardHeader(
                 "Recent Maintenance Visits",
-                "Double-click or press Enter to open Maintenance",
+                "",
                 new WrenchIcon(18, 18, PRIMARY_BLUE)
         );
+
+        JPanel rightControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightControls.setOpaque(false);
+
+        JLabel lblHint = new JLabel("Double-click to open Maintenance");
+        lblHint.setFont(new Font("Segoe UI", Font.ITALIC, 11));
+        lblHint.setForeground(TEXT_MUTED);
+
+        rightControls.add(lblHint);
+        rightControls.add(btnExportVisits);
+        headerRow.add(rightControls, BorderLayout.EAST);
+
         card.add(headerRow, BorderLayout.NORTH);
 
         String[] cols = {"Visit ID", "Elevator", "Building", "Maintenance Type", "Technician", "Visit Date", "Status"};
@@ -578,12 +622,14 @@ public class DashboardForm extends JFrame {
         lblTitle.setForeground(SIDEBAR_BG);
         left.add(lblTitle);
 
-        JLabel lblHint = new JLabel(hint);
-        lblHint.setFont(new Font("Segoe UI", Font.ITALIC, 11));
-        lblHint.setForeground(TEXT_MUTED);
-
         p.add(left, BorderLayout.WEST);
-        p.add(lblHint, BorderLayout.EAST);
+
+        if (hint != null && !hint.isEmpty()) {
+            JLabel lblHint = new JLabel(hint);
+            lblHint.setFont(new Font("Segoe UI", Font.ITALIC, 11));
+            lblHint.setForeground(TEXT_MUTED);
+            p.add(lblHint, BorderLayout.EAST);
+        }
         return p;
     }
 
@@ -849,28 +895,31 @@ public class DashboardForm extends JFrame {
         }
     }
 
-    private void loadRecentVisitsTable(Connection conn) {
+   private void loadRecentVisitsTable(Connection conn) {
         recentVisitsModel.setRowCount(0);
         String sql = """
-            SELECT mv.VisitID,
-                   COALESCE(e.SerialNumber || ' (' || e.Brand || ')', 'Elevator #' || mv.ElevatorID) AS ElevatorInfo,
+            SELECT mv.MaintenanceID,
+                   COALESCE(e.SerialNumber || ' (' || e.Model || ')', 'Elevator #' || mv.ElevatorID) AS ElevatorInfo,
                    COALESCE(b.BuildingName, '-') AS BuildingName,
                    mv.MaintenanceType,
                    COALESCE(emp.FirstName || ' ' || emp.LastName, 'Unassigned') AS TechName,
                    mv.VisitDate,
-                   CASE WHEN mv.EndTime IS NOT NULL THEN 'Completed' ELSE 'In Progress' END AS VisitStatus
+                   CASE
+                       WHEN mv.StartDate IS NOT NULL AND mv.EndDate IS NULL THEN 'In Progress'
+                       ELSE 'Completed'
+                   END AS VisitStatus
             FROM Maintenance_and_Visits mv
             LEFT JOIN Elevators e ON mv.ElevatorID = e.ElevatorID
             LEFT JOIN Buildings b ON e.BuildingID = b.BuildingID
-            LEFT JOIN Employees emp ON mv.TechnicianID = emp.EmployeeID
-            ORDER BY mv.VisitDate DESC, mv.VisitID DESC
+            LEFT JOIN Employees emp ON mv.AssignedTechnicianID = emp.EmployeeID
+            ORDER BY mv.VisitDate DESC, mv.MaintenanceID DESC
             LIMIT 5
             """;
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 recentVisitsModel.addRow(new Object[]{
-                    rs.getInt("VisitID"),
+                    rs.getInt("MaintenanceID"),
                     rs.getString("ElevatorInfo"),
                     rs.getString("BuildingName"),
                     rs.getString("MaintenanceType"),
@@ -883,7 +932,6 @@ public class DashboardForm extends JFrame {
             ex.printStackTrace();
         }
     }
-
     private Connection getActiveConnection() {
         try {
             if (this.connection != null && !this.connection.isClosed()) {
@@ -987,8 +1035,8 @@ public class DashboardForm extends JFrame {
             }
 
             int total = operationalCount + underMaintenanceCount + outOfServiceCount;
-            int diameter = Math.min(getHeight() - 18, 155);
-            int cx = 26 + diameter / 2;
+            int diameter = Math.min(getHeight() - 18, 150);
+            int cx = 20 + diameter / 2;
             int cy = getHeight() / 2;
             int x = cx - diameter / 2;
             int y = cy - diameter / 2;
@@ -1018,7 +1066,7 @@ public class DashboardForm extends JFrame {
             g2.fillOval(cx - innerD / 2, cy - innerD / 2, innerD, innerD);
 
             g2.setColor(SIDEBAR_BG);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 16));
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 15));
             String centerTop = total + " Lifts";
             FontMetrics fm1 = g2.getFontMetrics();
             g2.drawString(centerTop, cx - fm1.stringWidth(centerTop) / 2, cy - 1);
@@ -1029,7 +1077,7 @@ public class DashboardForm extends JFrame {
             FontMetrics fm2 = g2.getFontMetrics();
             g2.drawString(centerSub, cx - fm2.stringWidth(centerSub) / 2, cy + 15);
 
-            int legendX = x + diameter + 28;
+            int legendX = x + diameter + 20;
             int legendY = cy - 38;
             for (int i = 0; i < 3; i++) {
                 int rowY = legendY + i * 30;
@@ -1037,13 +1085,13 @@ public class DashboardForm extends JFrame {
                 g2.fillOval(legendX, rowY, 11, 11);
 
                 g2.setColor(SIDEBAR_BG);
-                g2.setFont(new Font("Segoe UI", hoveredSlice == i ? Font.BOLD : Font.PLAIN, 13));
-                g2.drawString(labels[i], legendX + 18, rowY + 10);
+                g2.setFont(new Font("Segoe UI", hoveredSlice == i ? Font.BOLD : Font.PLAIN, 12));
+                g2.drawString(labels[i], legendX + 16, rowY + 10);
 
                 int pct = total > 0 ? (int) Math.round(values[i] * 100.0 / total) : 0;
                 String statText = values[i] + " (" + pct + "%)";
-                g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
-                g2.drawString(statText, Math.max(legendX + 150, getWidth() - 74), rowY + 10);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 12));
+                g2.drawString(statText, Math.max(legendX + 135, getWidth() - 68), rowY + 10);
             }
 
             g2.dispose();
@@ -1116,8 +1164,8 @@ public class DashboardForm extends JFrame {
                 g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 8, 8);
             }
 
-            int padLeft = 38;
-            int padRight = 22;
+            int padLeft = 36;
+            int padRight = 18;
             int padTop = 14;
             int padBottom = 28;
             int plotW = getWidth() - padLeft - padRight;
@@ -1251,8 +1299,8 @@ public class DashboardForm extends JFrame {
             double total = primaryVal + secondaryVal;
             int pct = total > 0 ? (int) Math.round((primaryVal * 100.0) / total) : 0;
 
-            int diameter = Math.min(getHeight() - 18, 155);
-            int cx = 26 + diameter / 2;
+            int diameter = Math.min(getHeight() - 18, 150);
+            int cx = 20 + diameter / 2;
             int cy = getHeight() / 2;
             int x = cx - diameter / 2;
             int y = cy - diameter / 2;
@@ -1271,12 +1319,12 @@ public class DashboardForm extends JFrame {
             g2.fillOval(cx - innerD / 2, cy - innerD / 2, innerD, innerD);
 
             g2.setColor(SIDEBAR_BG);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 21));
             String pctText = pct + "%";
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(pctText, cx - fm.stringWidth(pctText) / 2, cy + 8);
 
-            int infoX = x + diameter + 32;
+            int infoX = x + diameter + 24;
             int topRowY = cy - 26;
 
             g2.setColor(TEXT_MUTED);
@@ -1284,8 +1332,8 @@ public class DashboardForm extends JFrame {
             g2.drawString(financialMode ? "Paid Invoices" : "Completed Projects", infoX, topRowY);
 
             g2.setColor(SIDEBAR_BG);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 19));
-            g2.drawString(financialMode ? shortMoneyFmt.format(paidInvoicesSum) : completedProjectsCount + " Projects", infoX, topRowY + 23);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 18));
+            g2.drawString(financialMode ? shortMoneyFmt.format(paidInvoicesSum) : completedProjectsCount + " Projects", infoX, topRowY + 22);
 
             int botRowY = cy + 20;
             g2.setColor(TEXT_MUTED);
@@ -1293,8 +1341,8 @@ public class DashboardForm extends JFrame {
             g2.drawString(financialMode ? "Pending Invoices" : "In Progress Projects", infoX, botRowY);
 
             g2.setColor(PRIMARY_BLUE);
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 19));
-            g2.drawString(financialMode ? shortMoneyFmt.format(pendingInvoicesSum) : inProgressProjectsCount + " Projects", infoX, botRowY + 23);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 18));
+            g2.drawString(financialMode ? shortMoneyFmt.format(pendingInvoicesSum) : inProgressProjectsCount + " Projects", infoX, botRowY + 22);
 
             g2.dispose();
         }

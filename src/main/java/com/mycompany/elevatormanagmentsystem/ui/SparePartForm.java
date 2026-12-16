@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.dao.SparePartDAO;
 import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.SparePart;
+import com.mycompany.elevatormanagmentsystem.ui.components.ReportExportUtil;
 import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
 
 import java.awt.*;
@@ -292,6 +293,18 @@ public class SparePartForm extends JFrame {
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
 
+        JButton exportBtn = new JButton("Export CSV");
+        exportBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        exportBtn.setBackground(Color.WHITE);
+        exportBtn.setForeground(SIDEBAR_BG);
+        exportBtn.setFocusPainted(false);
+        exportBtn.setPreferredSize(new Dimension(120, 40));
+        exportBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        exportBtn.putClientProperty("JButton.buttonType", "roundRect");
+        exportBtn.addActionListener(e ->
+            ReportExportUtil.exportTableToCSV(this, table, "Spare_Parts_Inventory")
+        );
+
         JButton addButton = new JButton("Add Part  +");
         addButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
         addButton.setBackground(SIDEBAR_BG);
@@ -302,11 +315,15 @@ public class SparePartForm extends JFrame {
         addButton.putClientProperty("JButton.buttonType", "roundRect");
         addButton.addActionListener(e -> openSparePartDialog(null));
 
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightActions.setOpaque(false);
+        rightActions.add(exportBtn);
+        rightActions.add(addButton);
+
         toolbar.add(searchBox, BorderLayout.CENTER);
-        toolbar.add(addButton, BorderLayout.EAST);
+        toolbar.add(rightActions, BorderLayout.EAST);
         return toolbar;
     }
-
 
     private void loadSpareParts() {
         try {
@@ -510,7 +527,6 @@ public class SparePartForm extends JFrame {
         dialog.setVisible(true);
     }
 
-
     private static class StockStatusCellRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value,
@@ -628,7 +644,6 @@ public class SparePartForm extends JFrame {
         btn.setFocusPainted(false);
         return btn;
     }
-
 
     private static class CubeBoxIcon implements Icon {
         private final int w, h;

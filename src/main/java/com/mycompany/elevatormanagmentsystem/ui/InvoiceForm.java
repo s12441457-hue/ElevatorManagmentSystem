@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.mycompany.elevatormanagmentsystem.dao.InvoiceDAO;
 import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.Invoice;
+import com.mycompany.elevatormanagmentsystem.ui.components.ReportExportUtil;
 import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
 
 import java.awt.*;
@@ -22,6 +23,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import javax.print.attribute.HashPrintRequestAttributeSet;
+import javax.print.attribute.PrintRequestAttributeSet;
+import javax.print.attribute.standard.MediaPrintableArea;
+import javax.print.attribute.standard.MediaSizeName;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.DocumentEvent;
@@ -123,6 +128,19 @@ public class InvoiceForm extends JFrame {
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
 
+        // زر تصدير الجدول إلى ملف CSV / Excel
+        JButton exportBtn = new JButton("Export CSV");
+        exportBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        exportBtn.setBackground(Color.WHITE);
+        exportBtn.setForeground(SIDEBAR_BG);
+        exportBtn.setFocusPainted(false);
+        exportBtn.setPreferredSize(new Dimension(125, 38));
+        exportBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        exportBtn.putClientProperty("JButton.buttonType", "roundRect");
+        exportBtn.addActionListener(e ->
+            ReportExportUtil.exportTableToCSV(this, table, "Invoices_Report")
+        );
+
         JButton addButton = new JButton("+  Add Invoice");
         addButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
         addButton.setBackground(PRIMARY_BLUE);
@@ -133,8 +151,13 @@ public class InvoiceForm extends JFrame {
         addButton.putClientProperty("JButton.buttonType", "roundRect");
         addButton.addActionListener(e -> openInvoiceDialog(null));
 
+        JPanel rightToolbarBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightToolbarBtns.setOpaque(false);
+        rightToolbarBtns.add(exportBtn);
+        rightToolbarBtns.add(addButton);
+
         toolbar.add(searchBox, BorderLayout.CENTER);
-        toolbar.add(addButton, BorderLayout.EAST);
+        toolbar.add(rightToolbarBtns, BorderLayout.EAST);
 
         topSection.add(toolbar, BorderLayout.SOUTH);
 
@@ -390,15 +413,14 @@ public class InvoiceForm extends JFrame {
         return lbl;
     }
 
-
     private void loadClientNames() {
         clientNamesMap.clear();
         if (connection == null) return;
-        String sql = "SELECT ClientID, ClientName FROM Clients";
+        String sql = "SELECT ClientID, FirstName || ' ' || LastName AS FullName FROM Clients";
         try (PreparedStatement ps = connection.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                clientNamesMap.put(rs.getInt("ClientID"), rs.getString("ClientName"));
+                clientNamesMap.put(rs.getInt("ClientID"), rs.getString("FullName"));
             }
         } catch (SQLException ignored) {
         }
@@ -532,35 +554,348 @@ public class InvoiceForm extends JFrame {
             JOptionPane.showMessageDialog(this, "Please select an invoice first.", "No Selection", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        String text = String.format(
-                "INVOICE RECEIPT\n"
-                + "==============================\n"
-                + "Invoice ID: %s\n"
-                + "Issue Date: %s\n"
-                + "Client: %s (ID: %d)\n"
-                + "Type: %s\n"
-                + "Total Amount: %s\n"
-                + "Paid Amount: %s\n"
-                + "Remaining Balance: %s\n"
-                + "Payment Status: %s\n",
-                formatInvoiceCode(selectedInvoice.getInvoiceId()),
-                selectedInvoice.getIssueDate() != null ? selectedInvoice.getIssueDate().format(DATE_FMT) : "—",
-                getClientDisplay(selectedInvoice.getClientId()),
-                selectedInvoice.getClientId(),
-                selectedInvoice.getInvoiceType(),
-                lblSumTotal.getText(),
-                lblSumPaid.getText(),
-                lblSumRemaining.getText(),
-                resolveStatusText(selectedInvoice)
-        );
-        JTextArea area = new JTextArea(text);
-        area.setFont(new Font("Monospaced", Font.PLAIN, 13));
-        area.setEditable(false);
-        JOptionPane.showMessageDialog(this, new JScrollPane(area),
-                "Print Preview - " + formatInvoiceCode(selectedInvoice.getInvoiceId()),
-                JOptionPane.PLAIN_MESSAGE);
-    }
 
+        String invoiceCode = formatInvoiceCode(selectedInvoice.getInvoiceId());
+        String clientName = getClientDisplay(selectedInvoice.getClientId());
+        String clientPhone = "—";
+        String clientAddress = "—";
+        String referenceDetails = selectedInvoice.getInvoiceType() + " Services";
+
+        if (connection != null) {
+            String detailsSql = """
+                SELECT c.FirstName || ' ' || c.LastName AS FullName,
+                       c.Phone,
+                       c.City || ' - ' || c.Street AS Address,
+                       COALESCE(
+                           'Project #' || ip.ProjectID || ': ' || ip.ProjectName || ' (' || b1.BuildingName || ')',
+                           'Maintenance #' || mv.MaintenanceID || ': ' || mv.MaintenanceType || ' - Elevator #' || mv.ElevatorID || ' (' || b2.BuildingName || ')',
+                           ?
+                       ) AS RefInfo
+                FROM Clients c
+                LEFT JOIN Installation_Projects ip ON ip.ProjectID = ?
+                LEFT JOIN Buildings b1 ON ip.BuildingID = b1.BuildingID
+                LEFT JOIN Maintenance_and_Visits mv ON mv.MaintenanceID = ?
+                LEFT JOIN Elevators e ON mv.ElevatorID = e.ElevatorID
+                LEFT JOIN Buildings b2 ON e.BuildingID = b2.BuildingID
+                WHERE c.ClientID = ?
+                """;
+            try (PreparedStatement ps = connection.prepareStatement(detailsSql)) {
+                ps.setString(1, referenceDetails);
+                ps.setObject(2, selectedInvoice.getProjectId());
+                ps.setObject(3, selectedInvoice.getMaintenanceId());
+                ps.setInt(4, selectedInvoice.getClientId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        clientName = rs.getString("FullName");
+                        clientPhone = rs.getString("Phone");
+                        clientAddress = rs.getString("Address");
+                        referenceDetails = rs.getString("RefInfo");
+                    }
+                }
+            } catch (SQLException ignored) {
+            }
+        }
+
+        String issueDate = selectedInvoice.getIssueDate() != null ? selectedInvoice.getIssueDate().format(DATE_FMT) : "—";
+        String invoiceType = selectedInvoice.getInvoiceType() != null ? selectedInvoice.getInvoiceType() : "Service";
+        String status = resolveStatusText(selectedInvoice);
+
+        BigDecimal total = selectedInvoice.getTotalAmount() != null ? selectedInvoice.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal paid = selectedInvoice.getPaidAmount() != null ? selectedInvoice.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal remaining = selectedInvoice.getRemainingBalance() != null
+                ? selectedInvoice.getRemainingBalance()
+                : total.subtract(paid);
+
+        String statusColor = "Paid".equalsIgnoreCase(status) ? "#15803D"
+                : ("Partially Paid".equalsIgnoreCase(status) ? "#B45309" : "#DC2626");
+        String statusBg = "Paid".equalsIgnoreCase(status) ? "#DCFCE7"
+                : ("Partially Paid".equalsIgnoreCase(status) ? "#FEF3C7" : "#FEE2E2");
+
+        // تصميم مضغوط أفقياً ليظهر بالكامل في صفحة واحدة (Single-Page A4 Executive Invoice)
+        String html = String.format("""
+            <html>
+            <head>
+            <style>
+                body {
+                    font-family: 'Segoe UI', Arial, sans-serif;
+                    color: #1E293B;
+                    margin: 0;
+                    padding: 10px 14px;
+                    background-color: #FFFFFF;
+                }
+                .header-table {
+                    width: 100%%;
+                    border-collapse: collapse;
+                    border-bottom: 2.5px solid #123F77;
+                }
+                .company-name {
+                    font-size: 16px;
+                    font-weight: bold;
+                    color: #123F77;
+                    letter-spacing: 0.3px;
+                    margin: 0 0 2px 0;
+                    white-space: nowrap;
+                }
+                .company-sub {
+                    font-size: 10px;
+                    color: #5F738C;
+                    line-height: 1.35;
+                }
+                .inv-title {
+                    font-size: 20px;
+                    font-weight: bold;
+                    color: #2463AF;
+                    text-align: right;
+                    margin: 0 0 2px 0;
+                }
+                .inv-code {
+                    font-size: 11.5px;
+                    font-weight: bold;
+                    color: #123F77;
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .info-box {
+                    width: 100%%;
+                    border-collapse: collapse;
+                    margin-top: 12px;
+                    background-color: #F4F8FE;
+                    border: 1px solid #CEDDF0;
+                }
+                .info-box td {
+                    padding: 10px 12px;
+                    vertical-align: top;
+                }
+                .section-cap {
+                    font-size: 9px;
+                    font-weight: bold;
+                    color: #5F738C;
+                    text-transform: uppercase;
+                    margin-bottom: 2px;
+                }
+                .client-title {
+                    font-size: 13.5px;
+                    font-weight: bold;
+                    color: #123F77;
+                    margin-bottom: 2px;
+                }
+                .client-sub {
+                    font-size: 10.5px;
+                    color: #475569;
+                    line-height: 1.35;
+                }
+                .items-table {
+                    width: 100%%;
+                    border-collapse: collapse;
+                    margin-top: 14px;
+                    border: 1px solid #CEDDF0;
+                }
+                .items-table th {
+                    background-color: #123F77;
+                    color: #FFFFFF;
+                    font-size: 11px;
+                    font-weight: bold;
+                    padding: 8px 12px;
+                    text-align: left;
+                }
+                .items-table td {
+                    padding: 10px 12px;
+                    font-size: 11.5px;
+                    border-bottom: 1px solid #E2ECF9;
+                }
+                .totals-table {
+                    width: 260px;
+                    border-collapse: collapse;
+                    margin-top: 12px;
+                    border: 1px solid #CEDDF0;
+                }
+                .totals-table td {
+                    padding: 6px 10px;
+                    font-size: 11px;
+                    border-bottom: 1px solid #E2ECF9;
+                }
+                .grand-left {
+                    background-color: #E2ECF9;
+                    border-left: 4px solid #123F77;
+                    font-size: 12px;
+                    font-weight: bold;
+                    color: #123F77;
+                    padding: 9px 10px;
+                    white-space: nowrap;
+                }
+                .grand-right {
+                    background-color: #E2ECF9;
+                    font-size: 12.5px;
+                    font-weight: bold;
+                    color: #123F77;
+                    padding: 9px 10px;
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .footer {
+                    margin-top: 18px;
+                    padding-top: 8px;
+                    border-top: 1px solid #E2ECF9;
+                    text-align: center;
+                    font-size: 9.5px;
+                    color: #5F738C;
+                }
+            </style>
+            </head>
+            <body>
+                <table class="header-table">
+                    <tr>
+                        <td style="width: 72%%; padding-bottom: 8px; vertical-align: top;">
+                            <div class="company-name">ELEVATOR MANAGEMENT SYSTEM</div>
+                            <div class="company-sub">Installation &bull; Modernization &bull; Preventive Maintenance</div>
+                            <div class="company-sub">Nablus, Palestine &bull; Tel: 09-2345678</div>
+                        </td>
+                        <td style="width: 28%%; padding-bottom: 8px; vertical-align: top; text-align: right;">
+                            <div class="inv-title">INVOICE</div>
+                            <div class="inv-code">Invoice #: %s</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="info-box">
+                    <tr>
+                        <td style="width: 58%%;">
+                            <div class="section-cap">Billed To</div>
+                            <div class="client-title">%s</div>
+                            <div class="client-sub">Phone: %s &nbsp;|&nbsp; Address: %s</div>
+                        </td>
+                        <td style="width: 42%%; text-align: right;">
+                            <div style="font-size: 10.5px; margin-bottom: 3px; white-space: nowrap;">
+                                <span style="color:#5F738C; font-weight:bold;">Issue Date: </span>
+                                <span style="font-weight:bold; color:#123F77;">%s</span>
+                            </div>
+                            <div style="font-size: 10.5px; margin-bottom: 4px; white-space: nowrap;">
+                                <span style="color:#5F738C; font-weight:bold;">Invoice Type: </span>
+                                <span style="font-weight:bold; color:#123F77;">%s</span>
+                            </div>
+                            <div style="white-space: nowrap;">
+                                <span style="color:#5F738C; font-size:10.5px; font-weight:bold;">Status: </span>
+                                <span style="background-color:%s; color:%s; font-size:10px; font-weight:bold; padding:2px 8px;">%s</span>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 78%%;">Description / Project &amp; Maintenance Reference</th>
+                            <th style="width: 22%%; text-align: right; white-space: nowrap;">Total Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <strong style="color:#123F77;">%s Services</strong> &mdash;
+                                <span style="font-size: 10.5px; color: #475569;">%s</span>
+                            </td>
+                            <td style="text-align: right; font-weight: bold; font-size: 12px; white-space: nowrap;">%s</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table style="width: 100%%; border-collapse: collapse;">
+                    <tr>
+                        <td style="vertical-align: bottom; font-size: 10px; color: #5F738C; padding-top: 12px;">
+                            Payment Method: Official Receipt / Bank Transfer
+                        </td>
+                        <td style="width: 260px; text-align: right;">
+                            <table class="totals-table">
+                                <tr>
+                                    <td style="color:#5F738C; font-weight:bold;">Subtotal:</td>
+                                    <td style="text-align:right; font-weight:bold; white-space:nowrap;">%s</td>
+                                </tr>
+                                <tr>
+                                    <td style="color:#15803D; font-weight:bold;">Paid Amount:</td>
+                                    <td style="text-align:right; color:#15803D; font-weight:bold; white-space:nowrap;">%s</td>
+                                </tr>
+                                <tr>
+                                    <td style="color:#5F738C; font-weight:bold;">Remaining Balance:</td>
+                                    <td style="text-align:right; font-weight:bold; white-space:nowrap;">%s</td>
+                                </tr>
+                                <tr>
+                                    <td class="grand-left">GRAND TOTAL:</td>
+                                    <td class="grand-right">%s</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="footer">
+                    Thank you for your business &bull; Computer-generated official invoice
+                </div>
+            </body>
+            </html>
+            """,
+            invoiceCode,
+            clientName, clientPhone, clientAddress,
+            issueDate, invoiceType,
+            statusBg, statusColor, status.toUpperCase(Locale.ROOT),
+            invoiceType, referenceDetails, CURRENCY_FMT.format(total),
+            CURRENCY_FMT.format(total),
+            CURRENCY_FMT.format(paid),
+            CURRENCY_FMT.format(remaining),
+            CURRENCY_FMT.format(total)
+        );
+
+        JEditorPane editorPane = new JEditorPane("text/html", html);
+        editorPane.setEditable(false);
+        editorPane.setCaretPosition(0);
+
+        JDialog previewDialog = new JDialog(this, "Invoice Print Preview - " + invoiceCode, true);
+        previewDialog.setSize(820, 560);
+        previewDialog.setLocationRelativeTo(this);
+        previewDialog.setLayout(new BorderLayout());
+
+        JScrollPane scrollPane = new JScrollPane(editorPane);
+        scrollPane.setBorder(new EmptyBorder(12, 14, 12, 14));
+        scrollPane.getViewport().setBackground(CONTENT_BG);
+
+        JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        bottomBar.setBackground(CONTENT_BG);
+
+        JButton btnPrintNow = new JButton("Print / Save PDF", new PrintIcon(14, 14, Color.WHITE));
+        btnPrintNow.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnPrintNow.setBackground(PRIMARY_BLUE);
+        btnPrintNow.setForeground(Color.WHITE);
+        btnPrintNow.setFocusPainted(false);
+        btnPrintNow.setPreferredSize(new Dimension(165, 36));
+        btnPrintNow.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnPrintNow.addActionListener(e -> {
+            try {
+                PrintRequestAttributeSet attrs = new HashPrintRequestAttributeSet();
+                attrs.add(MediaSizeName.ISO_A4);
+                attrs.add(new MediaPrintableArea(
+                        10f, 10f, 190f, 277f, MediaPrintableArea.MM));
+                editorPane.print(null, null, true, null, attrs, true);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(previewDialog, "Print error: " + ex.getMessage(),
+                        "Print Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        JButton btnClose = new JButton("Close");
+        btnClose.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnClose.setBackground(Color.WHITE);
+        btnClose.setForeground(SIDEBAR_BG);
+        btnClose.setFocusPainted(false);
+        btnClose.setPreferredSize(new Dimension(95, 36));
+        btnClose.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnClose.addActionListener(e -> previewDialog.dispose());
+
+        bottomBar.add(btnClose);
+        bottomBar.add(btnPrintNow);
+
+        previewDialog.add(scrollPane, BorderLayout.CENTER);
+        previewDialog.add(bottomBar, BorderLayout.SOUTH);
+        previewDialog.setVisible(true);
+    }
 
     private void openInvoiceDialog(Invoice existing) {
         boolean isEdit = (existing != null);
@@ -742,7 +1077,7 @@ public class InvoiceForm extends JFrame {
         return String.format("INV-%03d", id);
     }
 
-
+    // ==================== الختم المائل في بطاقة الملخص ====================
     private static class StampPanel extends JPanel {
         private String status = "";
 
@@ -763,128 +1098,123 @@ public class InvoiceForm extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            Color stampColor;
-            if ("Paid".equalsIgnoreCase(status)) {
-                stampColor = new Color(34, 150, 83);
-            } else if ("Partially Paid".equalsIgnoreCase(status)) {
-                stampColor = new Color(36, 99, 175);
-            } else {
-                stampColor = new Color(210, 50, 65);
-            }
+            Color stampColor = switch (status.toLowerCase(Locale.ROOT)) {
+                case "paid" -> new Color(26, 168, 92);
+                case "partially paid" -> new Color(217, 119, 6);
+                default -> DANGER_RED;
+            };
 
-            int cx = getWidth() / 2;
-            int cy = getHeight() / 2 ;
-
+            int cx = getWidth() / 2 + 12;
+            int cy = getHeight() / 2;
             AffineTransform old = g2.getTransform();
-            g2.rotate(Math.toRadians(-11), cx, cy);
+            g2.translate(cx, cy);
+            g2.rotate(Math.toRadians(-12));
 
-            String text = status.toUpperCase(Locale.ROOT);
-            Font font = new Font("Segoe UI", Font.BOLD, text.length() > 10 ? 15 : 18);
-            g2.setFont(font);
-            FontMetrics fm = g2.getFontMetrics();
-            int boxW = fm.stringWidth(text) + 38;
-            int boxH = fm.getHeight() + 14;
-            int bx = cx - boxW / 2;
-            int by = cy - boxH / 2;
-
-            g2.setColor(new Color(stampColor.getRed(), stampColor.getGreen(), stampColor.getBlue(), 22));
-            g2.fillRoundRect(bx, by, boxW, boxH, 10, 10);
+            g2.setColor(new Color(stampColor.getRed(), stampColor.getGreen(), stampColor.getBlue(), 24));
+            g2.fillRoundRect(-78, -20, 156, 40, 10, 10);
 
             g2.setColor(stampColor);
             g2.setStroke(new BasicStroke(2.2f));
-            g2.drawRoundRect(bx, by, boxW, boxH, 10, 10);
+            g2.drawRoundRect(-78, -20, 156, 40, 10, 10);
 
-            g2.drawString(text, cx - fm.stringWidth(text) / 2, cy + fm.getAscent() / 2 - 3);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            FontMetrics fm = g2.getFontMetrics();
+            String label = status.toUpperCase(Locale.ROOT);
+            g2.drawString(label, -fm.stringWidth(label) / 2, fm.getAscent() / 2 - 2);
+
             g2.setTransform(old);
             g2.dispose();
         }
     }
 
+    // ==================== عارض شارة حالة الدفع في الجدول ====================
     private static class PaymentStatusPillRenderer extends DefaultTableCellRenderer {
         @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-            String status = value != null ? value.toString() : "";
-            lbl.setHorizontalAlignment(SwingConstants.CENTER);
-            lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            String status = value != null ? value.toString() : "Unpaid";
+            JPanel wrapper = new JPanel(new GridBagLayout());
+            wrapper.setOpaque(true);
+            wrapper.setBackground(isSelected ? TABLE_HEADER_BG : Color.WHITE);
 
-            if ("Paid".equalsIgnoreCase(status)) {
-                lbl.setForeground(new Color(21, 128, 61));
-            } else if ("Partially Paid".equalsIgnoreCase(status)) {
-                lbl.setForeground(new Color(180, 83, 9));
-            } else {
-                lbl.setForeground(new Color(185, 28, 28));
-            }
-            return lbl;
+            JLabel pill = new JLabel(status, SwingConstants.CENTER) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color bg = switch (status.toLowerCase(Locale.ROOT)) {
+                        case "paid" -> new Color(220, 248, 232);
+                        case "partially paid" -> new Color(254, 243, 199);
+                        default -> new Color(254, 226, 226);
+                    };
+                    g2.setColor(bg);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            Color fg = switch (status.toLowerCase(Locale.ROOT)) {
+                case "paid" -> new Color(21, 128, 61);
+                case "partially paid" -> new Color(180, 83, 9);
+                default -> DANGER_RED;
+            };
+            pill.setForeground(fg);
+            pill.setFont(new Font("Segoe UI", Font.BOLD, 11));
+            pill.setPreferredSize(new Dimension(96, 24));
+            wrapper.add(pill);
+            return wrapper;
         }
     }
 
+    // ==================== أزرار التعديل والحذف داخل صف الجدول ====================
     private class ActionCellRenderer extends JPanel implements TableCellRenderer {
         ActionCellRenderer() {
-            setLayout(new FlowLayout(FlowLayout.CENTER, 4, 8));
+            setLayout(new FlowLayout(FlowLayout.CENTER, 6, 7));
             setOpaque(true);
-            add(createMiniBtn("✎", PRIMARY_BLUE));
-            add(createMiniIconBtn(new TrashBinIcon(12, 12, Color.WHITE), DANGER_RED));
+            JButton btnEdit = createMiniActionBtn(new EditPenIcon(13, 13, PRIMARY_BLUE));
+            JButton btnDel = createMiniActionBtn(new TrashIcon(13, 13, DANGER_RED));
+            add(btnEdit);
+            add(btnDel);
         }
 
         @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int column) {
-            setBackground(isSelected ? table.getSelectionBackground() : Color.WHITE);
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            setBackground(isSelected ? TABLE_HEADER_BG : Color.WHITE);
             return this;
         }
     }
 
     private class ActionCellEditor extends AbstractCellEditor implements TableCellEditor {
-        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 8));
+        private final JPanel panel;
         private int currentRow;
 
         ActionCellEditor() {
-            panel.setBackground(Color.WHITE);
-            JButton editBtn = createMiniBtn("✎", PRIMARY_BLUE);
-            JButton delBtn = createMiniIconBtn(new TrashBinIcon(12, 12, Color.WHITE), DANGER_RED);
+            panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 7));
+            panel.setOpaque(true);
+            panel.setBackground(TABLE_HEADER_BG);
 
-            editBtn.addActionListener(e -> {
-                String code = String.valueOf(tableModel.getValueAt(currentRow, 0));
+            JButton btnEdit = createMiniActionBtn(new EditPenIcon(13, 13, PRIMARY_BLUE));
+            JButton btnDel = createMiniActionBtn(new TrashIcon(13, 13, DANGER_RED));
+
+            btnEdit.addActionListener(e -> {
                 fireEditingStopped();
-                try {
-                    int id = parseInvoiceId(code);
-                    Invoice inv = invoiceDAO.getInvoiceById(id);
-                    if (inv != null) {
-                        openInvoiceDialog(inv);
-                    }
-                } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(InvoiceForm.this, ex.getMessage());
+                if (currentRow >= 0 && currentRow < displayedInvoices.size()) {
+                    openInvoiceDialog(displayedInvoices.get(currentRow));
                 }
             });
 
-            delBtn.addActionListener(e -> {
-                String code = String.valueOf(tableModel.getValueAt(currentRow, 0));
+            btnDel.addActionListener(e -> {
                 fireEditingStopped();
-                int id = parseInvoiceId(code);
-                int confirm = JOptionPane.showConfirmDialog(InvoiceForm.this,
-                        "Are you sure you want to delete Invoice " + formatInvoiceCode(id) + "?",
-                        "Confirm Delete", JOptionPane.YES_NO_OPTION);
-                if (confirm == JOptionPane.YES_OPTION) {
-                    try {
-                        if (invoiceDAO.deleteInvoice(id)) {
-                            loadInvoices();
-                        }
-                    } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(InvoiceForm.this, "Cannot delete:\n" + ex.getMessage(),
-                                "Error", JOptionPane.ERROR_MESSAGE);
-                    }
+                if (currentRow >= 0 && currentRow < displayedInvoices.size()) {
+                    deleteInvoiceAt(currentRow);
                 }
             });
 
-            panel.add(editBtn);
-            panel.add(delBtn);
+            panel.add(btnEdit);
+            panel.add(btnDel);
         }
 
         @Override
-        public Component getTableCellEditorComponent(JTable table, Object value,
-                boolean isSelected, int row, int column) {
+        public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column) {
             this.currentRow = row;
             return panel;
         }
@@ -895,26 +1225,55 @@ public class InvoiceForm extends JFrame {
         }
     }
 
-    private JButton createMiniBtn(String text, Color bg) {
-        JButton btn = new JButton(text);
-        btn.setFont(new Font("Segoe UI Symbol", Font.BOLD, 12));
-        btn.setForeground(Color.WHITE);
-        btn.setBackground(bg);
-        btn.setPreferredSize(new Dimension(26, 25));
-        btn.setMargin(new Insets(0, 0, 0, 0));
-        btn.setFocusPainted(false);
-        return btn;
+    private JButton createMiniActionBtn(Icon icon) {
+        JButton b = new JButton(icon);
+        b.setPreferredSize(new Dimension(28, 28));
+        b.setBackground(CONTENT_BG);
+        b.setFocusPainted(false);
+        b.setBorder(new LineBorder(BORDER_BLUE, 1, true));
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        return b;
     }
 
-    private JButton createMiniIconBtn(Icon icon, Color bg) {
-        JButton btn = new JButton(icon);
-        btn.setBackground(bg);
-        btn.setPreferredSize(new Dimension(26, 25));
-        btn.setMargin(new Insets(0, 0, 0, 0));
-        btn.setFocusPainted(false);
-        return btn;
+    private void deleteInvoiceAt(int row) {
+        Invoice target = displayedInvoices.get(row);
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Delete invoice " + formatInvoiceCode(target.getInvoiceId()) + "?",
+                "Confirm Delete",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (confirm == JOptionPane.YES_OPTION) {
+            try {
+                if (invoiceDAO.deleteInvoice(target.getInvoiceId())) {
+                    loadInvoices();
+                }
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Error deleting invoice:\n" + ex.getMessage(),
+                        "Database Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 
+    // ==================== الأيقونات المتجهة المصمتة ====================
+    private static class SearchGlassIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+        SearchGlassIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawOval(x + 2, y + 2, 9, 9);
+            g2.drawLine(x + 10, y + 10, x + 14, y + 14);
+            g2.dispose();
+        }
+    }
 
     private static class InvoiceDocIcon implements Icon {
         private final int w, h;
@@ -927,14 +1286,12 @@ public class InvoiceForm extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
-            g2.fillRoundRect(x + 3, y + 1, w - 6, h - 2, 4, 4);
+            g2.fillRoundRect(x + 3, y + 2, w - 6, h - 4, 4, 4);
             g2.setColor(Color.WHITE);
-            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            int left = x + 7;
-            int right = x + w - 7;
-            g2.drawLine(left, y + h / 3, right, y + h / 3);
-            g2.drawLine(left, y + h / 2 + 1, right, y + h / 2 + 1);
-            g2.drawLine(left, y + (2 * h) / 3 + 2, right - 4, y + (2 * h) / 3 + 2);
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(x + 7, y + h / 3, x + w - 7, y + h / 3);
+            g2.drawLine(x + 7, y + h / 2, x + w - 7, y + h / 2);
+            g2.drawLine(x + 7, y + (2 * h) / 3, x + w - 10, y + (2 * h) / 3);
             g2.dispose();
         }
     }
@@ -969,8 +1326,8 @@ public class InvoiceForm extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
-            g2.drawRect(x + 3, y + 1, w - 6, 4);
-            g2.fillRoundRect(x + 1, y + 5, w - 2, 5, 2, 2);
+            g2.fillRect(x + 3, y + 1, w - 6, 3);
+            g2.fillRoundRect(x + 1, y + 4, w - 2, 6, 2, 2);
             g2.setColor(Color.WHITE);
             g2.fillRect(x + 4, y + 8, w - 8, 5);
             g2.setColor(color);
@@ -979,10 +1336,28 @@ public class InvoiceForm extends JFrame {
         }
     }
 
-    private static class TrashBinIcon implements Icon {
+    private static class EditPenIcon implements Icon {
         private final int w, h;
         private final Color color;
-        TrashBinIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
+        EditPenIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
+        @Override public int getIconWidth() { return w; }
+        @Override public int getIconHeight() { return h; }
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(x + 3, y + h - 3, x + w - 3, y + 3);
+            g2.drawLine(x + 2, y + h - 2, x + 5, y + h - 2);
+            g2.dispose();
+        }
+    }
+
+    private static class TrashIcon implements Icon {
+        private final int w, h;
+        private final Color color;
+        TrashIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
         @Override public int getIconWidth() { return w; }
         @Override public int getIconHeight() { return h; }
         @Override
@@ -992,26 +1367,7 @@ public class InvoiceForm extends JFrame {
             g2.setColor(color);
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x + 2, y + 3, x + w - 2, y + 3);
-            g2.drawLine(x + 4, y + 1, x + w - 4, y + 1);
-            g2.drawRect(x + 3, y + 4, w - 6, h - 5);
-            g2.dispose();
-        }
-    }
-
-    private static class SearchGlassIcon implements Icon {
-        private final int w, h;
-        private final Color color;
-        SearchGlassIcon(int w, int h, Color color) { this.w = w; this.h = h; this.color = color; }
-        @Override public int getIconWidth() { return w; }
-        @Override public int getIconHeight() { return h; }
-        @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(color);
-            g2.setStroke(new BasicStroke(1.8f));
-            g2.drawOval(x + 2, y + 2, 9, 9);
-            g2.drawLine(x + 10, y + 10, x + 14, y + 14);
+            g2.drawRect(x + 4, y + 4, w - 8, h - 6);
             g2.dispose();
         }
     }

@@ -8,6 +8,7 @@ import com.mycompany.elevatormanagmentsystem.db.DBConnection;
 import com.mycompany.elevatormanagmentsystem.model.Elevator;
 import com.mycompany.elevatormanagmentsystem.model.Employee;
 import com.mycompany.elevatormanagmentsystem.model.MaintenanceVisit;
+import com.mycompany.elevatormanagmentsystem.ui.components.ReportExportUtil;
 import com.mycompany.elevatormanagmentsystem.ui.components.SidebarPanel;
 
 import java.awt.*;
@@ -113,7 +114,6 @@ public class MaintenanceVisitForm extends JFrame {
         topSection.setOpaque(false);
 
         topSection.add(createHeaderBanner(), BorderLayout.NORTH);
-        
         topSection.add(createStatsRow(), BorderLayout.CENTER);
 
         JPanel centerSection = new JPanel(new BorderLayout(0, 12));
@@ -155,7 +155,6 @@ public class MaintenanceVisitForm extends JFrame {
         JPanel titleGroup = new JPanel(new BorderLayout(14, 2));
         titleGroup.setOpaque(false);
 
-      //  JLabel iconLbl = new JLabel(new WrenchIcon(30, 30, PRIMARY_BLUE));
         JLabel iconLbl = new JLabel(new WrenchIcon(32, 32, SIDEBAR_BG));
         JLabel titleLbl = new JLabel("Maintenance & Visits");
         titleLbl.setFont(new Font("Segoe UI", Font.BOLD, 22));
@@ -176,7 +175,7 @@ public class MaintenanceVisitForm extends JFrame {
 
         JPanel searchBox = new JPanel(new BorderLayout(8, 0));
         searchBox.setBackground(Color.WHITE);
-        searchBox.setPreferredSize(new Dimension(270, 36));
+        searchBox.setPreferredSize(new Dimension(250, 36));
         searchBox.setBorder(new CompoundBorder(
                 new LineBorder(BORDER_BLUE, 1, true),
                 new EmptyBorder(4, 10, 4, 10)
@@ -195,9 +194,26 @@ public class MaintenanceVisitForm extends JFrame {
         searchBox.add(searchIcon, BorderLayout.WEST);
         searchBox.add(searchField, BorderLayout.CENTER);
 
+        JButton exportBtn = new JButton("Export CSV");
+        exportBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        exportBtn.setBackground(Color.WHITE);
+        exportBtn.setForeground(SIDEBAR_BG);
+        exportBtn.setFocusPainted(false);
+        exportBtn.setPreferredSize(new Dimension(112, 36));
+        exportBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        exportBtn.putClientProperty("JButton.buttonType", "roundRect");
+        exportBtn.addActionListener(e ->
+            ReportExportUtil.exportTableToCSV(this, maintenanceTable, "Maintenance_Visits_Report")
+        );
+
+        JPanel rightControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightControls.setOpaque(false);
+        rightControls.add(searchBox);
+        rightControls.add(exportBtn);
+
         JPanel rightSearchWrap = new JPanel(new GridBagLayout());
         rightSearchWrap.setOpaque(false);
-        rightSearchWrap.add(searchBox);
+        rightSearchWrap.add(rightControls);
 
         banner.add(titleGroup, BorderLayout.WEST);
         banner.add(rightSearchWrap, BorderLayout.EAST);
@@ -965,7 +981,6 @@ public class MaintenanceVisitForm extends JFrame {
         JOptionPane.showMessageDialog(this, msg, "SQL Error", JOptionPane.ERROR_MESSAGE);
     }
 
-
     private abstract static class BaseIcon implements Icon {
         protected final int w;
         protected final int h;
@@ -1018,7 +1033,7 @@ public class MaintenanceVisitForm extends JFrame {
         }
     }
 
-   private static class WrenchIcon extends BaseIcon {
+    private static class WrenchIcon extends BaseIcon {
         WrenchIcon(int w, int h, Color color) {
             super(w, h, color);
         }
@@ -1047,7 +1062,7 @@ public class MaintenanceVisitForm extends JFrame {
             g2.fill(head);
 
             g2.setColor(TABLE_HEADER_BG);
-           g2.fill(new java.awt.geom.Ellipse2D.Double(-11, -1.5, 3, 3));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(-11, -1.5, 3, 3));
 
             g2.setTransform(old);
             g2.dispose();

@@ -18,9 +18,7 @@ public class InvoiceDAO {
     public boolean addInvoice(Invoice invoice) throws SQLException {
         BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
         BigDecimal paid = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : BigDecimal.ZERO;
-        BigDecimal remaining = invoice.getRemainingBalance() != null
-                ? invoice.getRemainingBalance()
-                : total.subtract(paid);
+        BigDecimal remaining = total.subtract(paid);
         String status = (invoice.getPaymentStatus() != null && !invoice.getPaymentStatus().isBlank())
                 ? invoice.getPaymentStatus()
                 : resolvePaymentStatus(total, paid);
@@ -33,9 +31,9 @@ public class InvoiceDAO {
         invoice.setPaymentStatus(status);
 
         String sql = "INSERT INTO Invoices "
-                + "(InvoiceID, IssueDate, TotalAmount, PaidAmount, RemainingBalance, "
+                + "(InvoiceID, IssueDate, TotalAmount, PaidAmount, "
                 + "InvoiceType, PaymentStatus, ClientID, ProjectID, MaintenanceID) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -44,56 +42,6 @@ public class InvoiceDAO {
             ps.setDate(2, Date.valueOf(date));
             ps.setBigDecimal(3, total);
             ps.setBigDecimal(4, paid);
-            ps.setBigDecimal(5, remaining);
-            ps.setString(6, invoice.getInvoiceType());
-            ps.setString(7, status);
-            ps.setInt(8, invoice.getClientId());
-
-            if (invoice.getProjectId() != null) {
-                ps.setInt(9, invoice.getProjectId());
-            } else {
-                ps.setNull(9, Types.INTEGER);
-            }
-
-            if (invoice.getMaintenanceId() != null) {
-                ps.setInt(10, invoice.getMaintenanceId());
-            } else {
-                ps.setNull(10, Types.INTEGER);
-            }
-
-            return ps.executeUpdate() > 0;
-        }
-    }
-
-    public boolean updateInvoice(Invoice invoice) throws SQLException {
-        BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
-        BigDecimal paid = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : BigDecimal.ZERO;
-        BigDecimal remaining = invoice.getRemainingBalance() != null
-                ? invoice.getRemainingBalance()
-                : total.subtract(paid);
-        String status = (invoice.getPaymentStatus() != null && !invoice.getPaymentStatus().isBlank())
-                ? invoice.getPaymentStatus()
-                : resolvePaymentStatus(total, paid);
-        LocalDate date = invoice.getIssueDate() != null ? invoice.getIssueDate() : LocalDate.now();
-
-        invoice.setIssueDate(date);
-        invoice.setTotalAmount(total);
-        invoice.setPaidAmount(paid);
-        invoice.setRemainingBalance(remaining);
-        invoice.setPaymentStatus(status);
-
-        String sql = "UPDATE Invoices SET "
-                + "IssueDate = ?, TotalAmount = ?, PaidAmount = ?, RemainingBalance = ?, "
-                + "InvoiceType = ?, PaymentStatus = ?, ClientID = ?, ProjectID = ?, MaintenanceID = ? "
-                + "WHERE InvoiceID = ?";
-
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-
-            ps.setDate(1, Date.valueOf(date));
-            ps.setBigDecimal(2, total);
-            ps.setBigDecimal(3, paid);
-            ps.setBigDecimal(4, remaining);
             ps.setString(5, invoice.getInvoiceType());
             ps.setString(6, status);
             ps.setInt(7, invoice.getClientId());
@@ -110,7 +58,53 @@ public class InvoiceDAO {
                 ps.setNull(9, Types.INTEGER);
             }
 
-            ps.setInt(10, invoice.getInvoiceId());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean updateInvoice(Invoice invoice) throws SQLException {
+        BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal paid = invoice.getPaidAmount() != null ? invoice.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal remaining = total.subtract(paid);
+        String status = (invoice.getPaymentStatus() != null && !invoice.getPaymentStatus().isBlank())
+                ? invoice.getPaymentStatus()
+                : resolvePaymentStatus(total, paid);
+        LocalDate date = invoice.getIssueDate() != null ? invoice.getIssueDate() : LocalDate.now();
+
+        invoice.setIssueDate(date);
+        invoice.setTotalAmount(total);
+        invoice.setPaidAmount(paid);
+        invoice.setRemainingBalance(remaining);
+        invoice.setPaymentStatus(status);
+
+        String sql = "UPDATE Invoices SET "
+                + "IssueDate = ?, TotalAmount = ?, PaidAmount = ?, "
+                + "InvoiceType = ?, PaymentStatus = ?, ClientID = ?, ProjectID = ?, MaintenanceID = ? "
+                + "WHERE InvoiceID = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setDate(1, Date.valueOf(date));
+            ps.setBigDecimal(2, total);
+            ps.setBigDecimal(3, paid);
+            ps.setString(4, invoice.getInvoiceType());
+            ps.setString(5, status);
+            ps.setInt(6, invoice.getClientId());
+
+            if (invoice.getProjectId() != null) {
+                ps.setInt(7, invoice.getProjectId());
+            } else {
+                ps.setNull(7, Types.INTEGER);
+            }
+
+            if (invoice.getMaintenanceId() != null) {
+                ps.setInt(8, invoice.getMaintenanceId());
+            } else {
+                ps.setNull(8, Types.INTEGER);
+            }
+
+            ps.setInt(9, invoice.getInvoiceId());
 
             return ps.executeUpdate() > 0;
         }
@@ -193,6 +187,17 @@ public class InvoiceDAO {
         );
     }
 
+     public int getNextInvoiceId() throws SQLException {
+    String sql = "SELECT COALESCE(MAX(InvoiceID), 0) + 1 FROM Invoices";
+    try (Connection con = DBConnection.getConnection();
+         PreparedStatement ps = con.prepareStatement(sql);
+         ResultSet rs = ps.executeQuery()) {
+        if (rs.next()) {
+            return rs.getInt(1);
+        }
+    }
+    return 1;
+} 
     private String resolvePaymentStatus(BigDecimal total, BigDecimal paid) {
         if (paid.compareTo(BigDecimal.ZERO) == 0) {
             return "Unpaid";
